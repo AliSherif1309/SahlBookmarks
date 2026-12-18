@@ -17,17 +17,21 @@ class BookmarkRepository(
     private val titleFetcher: suspend (ItemType, String) -> String? = MetadataFetcher::fetchTitle
 ) {
 
+    fun observeCounts(): Flow<BookmarkCounts> = dao.observeCounts()
+
     fun observeItems(
         isArchived: Boolean,
         type: ItemType?,
         tagId: Long?,
         query: String,
-        sortOrder: SortOrder = SortOrder.NEWEST
+        sortOrder: SortOrder = SortOrder.NEWEST,
+        starredOnly: Boolean = false
     ): Flow<List<SavedItemWithTags>> = dao.observeItems(
         isArchived = isArchived,
         type = type,
         tagId = tagId,
-        query = query.trim()
+        query = query.trim(),
+        starredOnly = starredOnly
     ).map { entries -> sortOrder.sortEntries(entries) }
 
     fun observeAllTags(): Flow<List<Tag>> = dao.observeAllTags()

@@ -9,14 +9,38 @@ import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
+data class BookmarkCounts(
+    val inboxCount: Int = 0,
+    val archiveCount: Int = 0,
+    val starredCount: Int = 0,
+    val youtubeCount: Int = 0,
+    val linksCount: Int = 0,
+    val snippetsCount: Int = 0
+)
+
 @Dao
 interface BookmarkDao {
+
+    @Query(
+        """
+        SELECT
+            COALESCE(SUM(CASE WHEN isArchived = 0 THEN 1 ELSE 0 END), 0) AS inboxCount,
+            COALESCE(SUM(CASE WHEN isArchived = 1 THEN 1 ELSE 0 END), 0) AS archiveCount,
+            COALESCE(SUM(CASE WHEN isStarred = 1 THEN 1 ELSE 0 END), 0) AS starredCount,
+            COALESCE(SUM(CASE WHEN type = 'YOUTUBE' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS youtubeCount,
+            COALESCE(SUM(CASE WHEN type = 'LINK' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS linksCount,
+            COALESCE(SUM(CASE WHEN type = 'SNIPPET' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS snippetsCount
+        FROM saved_items
+        """
+    )
+    fun observeCounts(): Flow<BookmarkCounts>
 
     @Transaction
     @Query(
         """
         SELECT * FROM saved_items
         WHERE isArchived = :isArchived
+          AND (:starredOnly = 0 OR isStarred = 1)
           AND (:type IS NULL OR type = :type)
           AND (
             :tagId IS NULL OR EXISTS (
@@ -46,7 +70,8 @@ interface BookmarkDao {
         isArchived: Boolean,
         type: ItemType?,
         tagId: Long?,
-        query: String
+        query: String,
+        starredOnly: Boolean = false
     ): Flow<List<SavedItemWithTags>>
 
     @Transaction

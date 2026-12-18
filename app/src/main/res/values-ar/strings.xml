@@ -173,4 +173,16 @@
     <string name="share_item">مشاركة</string>
     <string name="duplicate_in_inbox">محفوظ مسبقًا في الوارد: %1$s</string>
     <string name="duplicate_in_archive">محفوظ مسبقًا في الأرشيف: %1$s</string>
+
+    <!-- Phase 7: UI Family Parity (Drawer & Filter/Sort sheet) -->
+    <string name="menu">القائمة</string>
+    <string name="starred_view">المميزة بنجمة</string>
+    <string name="filter_and_sort">تصفية وترتيب</string>
+    <string name="filter_starred_only">المميزة بنجمة فقط</string>
+    <string name="filter_category_label">الفئة</string>
+    <string name="reset_filters">إعادة ضبط</string>
+    <string name="drawer_section_views">العروض</string>
+    <string name="drawer_section_tools">الأدوات</string>
+    <string name="drawer_subtitle">مرجعيات دون إنترنت</string>
+    <string name="done">تم</string>
 </resources>

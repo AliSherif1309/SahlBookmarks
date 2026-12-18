@@ -11,6 +11,8 @@ import androidx.compose.ui.unit.sp
 
 val EmeraldBackground = Color(0xFF091E18)
 val DeepEmeraldBackground = Color(0xFF05120E)
+val TopBarEmerald = Color(0xFF0E2A22)
+val CardEmerald = Color(0xFF112C24)
 val EmeraldSurface = Color(0xFF102B23)
 val EmeraldSurfaceElevated = Color(0xFF15362C)
 val EmeraldChip = Color(0xFF1B4236)

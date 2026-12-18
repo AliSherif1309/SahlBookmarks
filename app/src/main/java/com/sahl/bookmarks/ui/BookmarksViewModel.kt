@@ -3,6 +3,7 @@ package com.sahl.bookmarks.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.sahl.bookmarks.data.BookmarkCounts
 import com.sahl.bookmarks.data.BookmarkRepository
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItem
@@ -27,7 +28,8 @@ data class FilterState(
     val type: ItemType? = null,
     val tagId: Long? = null,
     val query: String = "",
-    val sortOrder: SortOrder = SortOrder.NEWEST
+    val sortOrder: SortOrder = SortOrder.NEWEST,
+    val starredOnly: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,6 +40,13 @@ class BookmarksViewModel(
     private val _filterState = MutableStateFlow(FilterState())
     val filterState: StateFlow<FilterState> = _filterState.asStateFlow()
 
+    val counts: StateFlow<BookmarkCounts> = repository.observeCounts()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = BookmarkCounts()
+        )
+
     val items: StateFlow<List<SavedItemWithTags>> = _filterState
         .flatMapLatest { filter ->
             repository.observeItems(
@@ -45,7 +54,8 @@ class BookmarksViewModel(
                 type = filter.type,
                 tagId = filter.tagId,
                 query = filter.query,
-                sortOrder = filter.sortOrder
+                sortOrder = filter.sortOrder,
+                starredOnly = filter.starredOnly
             )
         }
         .stateIn(
@@ -87,6 +97,32 @@ class BookmarksViewModel(
 
     fun setSortOrder(sortOrder: SortOrder) {
         _filterState.value = _filterState.value.copy(sortOrder = sortOrder)
+    }
+
+    fun setStarredOnly(starredOnly: Boolean) {
+        _filterState.value = _filterState.value.copy(starredOnly = starredOnly)
+    }
+
+    fun applyDrawerFilter(
+        isArchived: Boolean = false,
+        type: ItemType? = null,
+        starredOnly: Boolean = false
+    ) {
+        _filterState.value = _filterState.value.copy(
+            isArchived = isArchived,
+            type = type,
+            starredOnly = starredOnly,
+            tagId = null
+        )
+    }
+
+    fun resetFilters() {
+        _filterState.value = _filterState.value.copy(
+            type = null,
+            tagId = null,
+            sortOrder = SortOrder.NEWEST,
+            starredOnly = false
+        )
     }
 
     suspend fun findDuplicate(cleanUrl: String?, snippetText: String?): SavedItem? =
