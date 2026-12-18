@@ -1,5 +1,6 @@
 package com.sahl.bookmarks.ui
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -860,6 +861,7 @@ fun BookmarksScreen(
     if (showManualAdd) {
         ManualAddSheet(
             availableTags = allTags,
+            onFindDuplicate = { cleanUrl, snippet -> viewModel.findDuplicate(cleanUrl, snippet) },
             onDismiss = { showManualAdd = false },
             onSave = { type, title, url, cleanUrl, domain, snippetText, note, tagNames, isTitleUserEdited ->
                 viewModel.saveNewItem(
@@ -981,6 +983,18 @@ fun BookmarksScreen(
             },
             onOpenUrl = { url -> openUrlInBrowser(context, url) },
             onCopy = { text -> copyTextToClipboard(context, editingEntry.item.title, text) },
+            onShare = { text ->
+                if (text.isNotBlank()) {
+                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, editingEntry.item.title)
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    runCatching {
+                        context.startActivity(Intent.createChooser(sendIntent, context.getString(R.string.share_item)))
+                    }
+                }
+            },
             onToggleStar = { viewModel.toggleStar(editingEntry.item) },
             onToggleArchive = { archiveWithUndo(editingEntry) },
             onDelete = {

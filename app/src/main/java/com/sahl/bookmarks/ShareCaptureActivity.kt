@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,11 +54,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sahl.bookmarks.data.AppAppearance
 import com.sahl.bookmarks.data.AppPrefs
 import com.sahl.bookmarks.data.ItemType
+import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.components.TypeBadge
 import com.sahl.bookmarks.ui.components.readClipboardText
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
+import com.sahl.bookmarks.ui.sheets.DuplicateWarningBanner
 import com.sahl.bookmarks.ui.sheets.addTagName
 import com.sahl.bookmarks.ui.sheets.toggleTagName
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
@@ -102,6 +105,7 @@ class ShareCaptureActivity : ComponentActivity() {
                 ShareCaptureSheet(
                     initialParsed = initialParsed,
                     availableTags = allTags,
+                    onFindDuplicate = { cleanUrl, snippet -> repository.findDuplicate(cleanUrl, snippet) },
                     onDismiss = { finishSilently() },
                     onSave = { currentParsed, title, note, tagNames, isTitleUserEdited ->
                         scope.launch {
@@ -145,6 +149,7 @@ class ShareCaptureActivity : ComponentActivity() {
 private fun ShareCaptureSheet(
     initialParsed: ParsedCapture,
     availableTags: List<Tag>,
+    onFindDuplicate: suspend (cleanUrl: String?, snippetText: String?) -> SavedItem?,
     onDismiss: () -> Unit,
     onSave: (ParsedCapture, title: String, note: String, tagNames: List<String>, isTitleUserEdited: Boolean) -> Unit
 ) {
@@ -156,6 +161,11 @@ private fun ShareCaptureSheet(
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
     var isSaving by remember { mutableStateOf(false) }
+    var duplicateItem by remember { mutableStateOf<SavedItem?>(null) }
+
+    LaunchedEffect(parsed.cleanUrl, parsed.snippetText) {
+        duplicateItem = onFindDuplicate(parsed.cleanUrl, parsed.snippetText)
+    }
 
     val previewText = parsed.cleanUrl ?: parsed.snippetText.orEmpty()
 
@@ -226,6 +236,10 @@ private fun ShareCaptureSheet(
                         )
                     }
                 }
+            }
+
+            duplicateItem?.let { existing ->
+                DuplicateWarningBanner(existing = existing)
             }
 
             OutlinedButton(
