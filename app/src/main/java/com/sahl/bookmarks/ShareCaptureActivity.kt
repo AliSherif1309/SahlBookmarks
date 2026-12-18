@@ -1,5 +1,6 @@
 package com.sahl.bookmarks
 
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -49,6 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sahl.bookmarks.data.AppAppearance
+import com.sahl.bookmarks.data.AppPrefs
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.ui.components.TagPickerSection
@@ -72,6 +75,10 @@ import kotlinx.coroutines.launch
 
 class ShareCaptureActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppPrefs.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -85,9 +92,10 @@ class ShareCaptureActivity : ComponentActivity() {
 
         val initialParsed = UrlCleaner.parseSharedInput(sharedText, sharedSubject)
         val repository = (application as SahlBookmarksApp).repository
+        val deepEmerald = AppPrefs.getAppearance(this) == AppAppearance.DEEP_EMERALD
 
         setContent {
-            SahlBookmarksTheme {
+            SahlBookmarksTheme(deepEmerald = deepEmerald) {
                 val allTags by repository.observeAllTags().collectAsStateWithLifecycle(initialValue = emptyList())
                 val scope = rememberCoroutineScope()
 

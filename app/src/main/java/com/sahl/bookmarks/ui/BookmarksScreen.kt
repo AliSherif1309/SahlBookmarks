@@ -35,10 +35,10 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Unarchive
@@ -81,7 +81,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sahl.bookmarks.AppUpdates
 import com.sahl.bookmarks.R
+import com.sahl.bookmarks.data.AppAppearance
+import com.sahl.bookmarks.data.AppLanguage
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.SortOrder
@@ -89,10 +92,12 @@ import com.sahl.bookmarks.ui.components.BookmarkCard
 import com.sahl.bookmarks.ui.components.copyTextToClipboard
 import com.sahl.bookmarks.ui.components.openUrlInBrowser
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
+import com.sahl.bookmarks.ui.sheets.AppUpdateDialogs
 import com.sahl.bookmarks.ui.sheets.BackupSheet
 import com.sahl.bookmarks.ui.sheets.BulkTagSheet
 import com.sahl.bookmarks.ui.sheets.ItemDetailSheet
 import com.sahl.bookmarks.ui.sheets.ManualAddSheet
+import com.sahl.bookmarks.ui.sheets.SettingsSheet
 import com.sahl.bookmarks.ui.sheets.TagManagerSheet
 import com.sahl.bookmarks.ui.theme.DangerRed
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
@@ -112,7 +117,15 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun BookmarksScreen(viewModel: BookmarksViewModel) {
+fun BookmarksScreen(
+    viewModel: BookmarksViewModel,
+    appUpdates: AppUpdates,
+    currentLanguage: AppLanguage,
+    currentAppearance: AppAppearance,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectAppearance: (AppAppearance) -> Unit,
+    onOpenRepo: () -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -123,6 +136,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val tagsWithCount by viewModel.tagsWithCount.collectAsStateWithLifecycle()
 
     var showManualAdd by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
     var showBackupSheet by remember { mutableStateOf(false) }
     var showTagManagerSheet by remember { mutableStateOf(false) }
     var showBulkTagSheet by remember { mutableStateOf(false) }
@@ -317,7 +331,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val allSelectedStarred = selectedEntries.isNotEmpty() && selectedEntries.all { it.item.isStarred }
 
     Scaffold(
-        containerColor = EmeraldBackground,
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
@@ -466,16 +480,16 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                     }
                 }
             } else {
-                // Normal top bar: Title + Inbox/Archive toggle + Select + Backup + Add
+                // Clean Sahl family top bar: concise unclipped title + Select + Settings + Add
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = stringResource(R.string.app_name),
+                        text = stringResource(R.string.topbar_title),
                         style = MaterialTheme.typography.titleLarge,
                         color = GoldAccent,
                         maxLines = 1,
@@ -483,14 +497,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                         modifier = Modifier.weight(1f)
                     )
 
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    InboxArchiveToggle(
-                        isArchived = filter.isArchived,
-                        onSelect = { viewModel.setArchivedView(it) }
-                    )
-
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     if (items.isNotEmpty()) {
                         Surface(
@@ -511,7 +518,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                                 )
                             }
                         }
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
                     Surface(
@@ -521,19 +528,19 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { showBackupSheet = true }
+                            .clickable { showSettingsSheet = true }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.ImportExport,
-                                contentDescription = stringResource(R.string.backup_and_restore),
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = stringResource(R.string.settings_title),
                                 tint = GoldAccent,
                                 modifier = Modifier.size(19.dp)
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -552,6 +559,20 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                             )
                         }
                     }
+                }
+
+                // Dedicated Inbox / Archive segmented switcher row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    InboxArchiveToggle(
+                        isArchived = filter.isArchived,
+                        onSelect = { viewModel.setArchivedView(it) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -673,7 +694,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
 
             TabRow(
                 selectedTabIndex = selectedTabIndex,
-                containerColor = EmeraldBackground,
+                containerColor = MaterialTheme.colorScheme.background,
                 contentColor = GoldAccent,
                 indicator = { tabPositions ->
                     TabRowDefaults.SecondaryIndicator(
@@ -859,6 +880,22 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
         )
     }
 
+    if (showSettingsSheet) {
+        SettingsSheet(
+            currentLanguage = currentLanguage,
+            currentAppearance = currentAppearance,
+            appUpdates = appUpdates,
+            onSelectLanguage = onSelectLanguage,
+            onSelectAppearance = onSelectAppearance,
+            onOpenBackup = { showBackupSheet = true },
+            onOpenTagManager = { showTagManagerSheet = true },
+            onOpenRepo = onOpenRepo,
+            onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    AppUpdateDialogs(appUpdates = appUpdates)
+
     if (showBackupSheet) {
         val dateStamp = remember {
             SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
@@ -1041,25 +1078,29 @@ private fun BulkBarAction(
 @Composable
 private fun InboxArchiveToggle(
     isArchived: Boolean,
-    onSelect: (Boolean) -> Unit
+    onSelect: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = EmeraldSurface,
-        border = BorderStroke(1.dp, EmeraldOutline)
+        border = BorderStroke(1.dp, EmeraldOutline),
+        modifier = modifier
     ) {
-        Row(modifier = Modifier.padding(3.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(3.dp)) {
             ToggleSegment(
                 selected = !isArchived,
                 icon = Icons.Rounded.Inbox,
                 label = stringResource(R.string.inbox),
-                onClick = { onSelect(false) }
+                onClick = { onSelect(false) },
+                modifier = Modifier.weight(1f)
             )
             ToggleSegment(
                 selected = isArchived,
                 icon = Icons.Rounded.Archive,
                 label = stringResource(R.string.archive),
-                onClick = { onSelect(true) }
+                onClick = { onSelect(true) },
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -1070,29 +1111,32 @@ private fun ToggleSegment(
     selected: Boolean,
     icon: ImageVector,
     label: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
         color = if (selected) GoldAccent else Color.Transparent,
-        modifier = Modifier
+        modifier = modifier
             .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) EmeraldBackground else TextSecondary,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(16.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = if (selected) EmeraldBackground else TextSecondary
             )
         }
