@@ -89,6 +89,11 @@ class BookmarksViewModel(
         _filterState.value = _filterState.value.copy(sortOrder = sortOrder)
     }
 
+    suspend fun findDuplicate(cleanUrl: String?, snippetText: String?): SavedItem? =
+        withContext(Dispatchers.IO) {
+            repository.findDuplicate(cleanUrl, snippetText)
+        }
+
     fun saveNewItem(
         type: ItemType,
         title: String,

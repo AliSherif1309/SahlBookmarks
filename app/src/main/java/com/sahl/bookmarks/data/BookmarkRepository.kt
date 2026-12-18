@@ -51,6 +51,18 @@ class BookmarkRepository(
         dao.deleteTagById(tagId)
     }
 
+    suspend fun findDuplicate(cleanUrl: String?, snippetText: String?): SavedItem? {
+        val normalizedUrl = cleanUrl?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedUrl != null) {
+            return dao.findByCleanUrl(normalizedUrl)
+        }
+        val normalizedSnippet = snippetText?.trim()?.takeIf { it.isNotEmpty() }
+        if (normalizedSnippet != null) {
+            return dao.findBySnippet(normalizedSnippet)
+        }
+        return null
+    }
+
     suspend fun saveNewItem(
         type: ItemType,
         title: String,

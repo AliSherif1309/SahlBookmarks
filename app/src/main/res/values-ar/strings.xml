@@ -168,4 +168,9 @@
     <string name="update_progress">جاري التنزيل… %1$d%%</string>
     <string name="update_open_browser">تعذّر تنزيل التحديث. هل تريد فتح صفحة الإصدار؟</string>
     <string name="update_browser">فتح الصفحة</string>
+
+    <!-- Phase 6: Duplicate guard & Quick share -->
+    <string name="share_item">مشاركة</string>
+    <string name="duplicate_in_inbox">محفوظ مسبقًا في الوارد: %1$s</string>
+    <string name="duplicate_in_archive">محفوظ مسبقًا في الأرشيف: %1$s</string>
 </resources>

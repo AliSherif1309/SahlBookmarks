@@ -98,6 +98,12 @@ interface BookmarkDao {
     @Query("SELECT * FROM saved_items WHERE id = :id")
     suspend fun getItemWithTags(id: Long): SavedItemWithTags?
 
+    @Query("SELECT * FROM saved_items WHERE cleanUrl IS NOT NULL AND LOWER(cleanUrl) = LOWER(:cleanUrl) LIMIT 1")
+    suspend fun findByCleanUrl(cleanUrl: String): SavedItem?
+
+    @Query("SELECT * FROM saved_items WHERE type = 'SNIPPET' AND snippetText IS NOT NULL AND LOWER(TRIM(snippetText)) = LOWER(TRIM(:snippetText)) LIMIT 1")
+    suspend fun findBySnippet(snippetText: String): SavedItem?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: SavedItem): Long
 

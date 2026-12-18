@@ -21,7 +21,9 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Unarchive
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +55,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.sahl.bookmarks.R
 import com.sahl.bookmarks.data.ItemType
+import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.Tag
+import com.sahl.bookmarks.util.ShareFormatter
 import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.components.TypeBadge
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
@@ -73,6 +78,7 @@ import com.sahl.bookmarks.util.UrlCleaner
 @Composable
 fun ManualAddSheet(
     availableTags: List<Tag>,
+    onFindDuplicate: suspend (cleanUrl: String?, snippetText: String?) -> SavedItem? = { _, _ -> null },
     onDismiss: () -> Unit,
     onSave: (
         type: ItemType,
@@ -93,9 +99,18 @@ fun ManualAddSheet(
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
     var showEmptyError by remember { mutableStateOf(false) }
+    var duplicateItem by remember { mutableStateOf<SavedItem?>(null) }
 
     val parsed: ParsedCapture? = remember(rawInput) {
         if (rawInput.isBlank()) null else UrlCleaner.parseSharedInput(rawInput)
+    }
+
+    LaunchedEffect(parsed?.cleanUrl, parsed?.snippetText) {
+        duplicateItem = if (parsed == null) {
+            null
+        } else {
+            onFindDuplicate(parsed.cleanUrl, parsed.snippetText)
+        }
     }
 
     val displayedTitle = if (userEditedTitle) titleOverride else parsed?.title.orEmpty()
@@ -230,6 +245,10 @@ fun ManualAddSheet(
                 }
             }
 
+            duplicateItem?.let { existing ->
+                DuplicateWarningBanner(existing = existing)
+            }
+
             OutlinedTextField(
                 value = displayedTitle,
                 onValueChange = {
@@ -315,6 +334,7 @@ fun ItemDetailSheet(
     onRefreshTitle: (onResult: (String?) -> Unit) -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopy: (String) -> Unit,
+    onShare: (String) -> Unit,
     onToggleStar: () -> Unit,
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit
@@ -366,6 +386,13 @@ fun ItemDetailSheet(
                     TypeBadge(type = item.type)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onShare(ShareFormatter.format(entry)) }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.share_item),
+                            tint = GoldAccent
+                        )
+                    }
                     IconButton(onClick = onToggleStar) {
                         Icon(
                             imageVector = if (item.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -626,6 +653,39 @@ fun ItemDetailSheet(
                 }
             }
         )
+    }
+}
+
+@Composable
+fun DuplicateWarningBanner(existing: SavedItem) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = GoldAccent.copy(alpha = 0.14f),
+        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.65f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Info,
+                contentDescription = null,
+                tint = GoldAccent,
+                modifier = Modifier.size(18.dp)
+            )
+            Text(
+                text = stringResource(
+                    if (existing.isArchived) R.string.duplicate_in_archive else R.string.duplicate_in_inbox,
+                    existing.title.ifBlank { existing.domain.orEmpty() }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = GoldAccent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
