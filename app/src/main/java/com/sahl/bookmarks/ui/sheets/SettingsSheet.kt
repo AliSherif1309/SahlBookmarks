@@ -39,8 +39,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,6 +55,7 @@ import com.sahl.bookmarks.R
 import com.sahl.bookmarks.Updater
 import com.sahl.bookmarks.data.AppAppearance
 import com.sahl.bookmarks.data.AppLanguage
+import com.sahl.bookmarks.ui.components.SahlPillToggle
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
@@ -272,16 +271,9 @@ fun SettingsSheet(
                             color = TextSecondary
                         )
                     }
-                    Switch(
+                    SahlPillToggle(
                         checked = appUpdates.automaticEnabled,
-                        onCheckedChange = { appUpdates.setAutomatic(it) },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = EmeraldBackground,
-                            checkedTrackColor = GoldAccent,
-                            uncheckedThumbColor = TextSecondary,
-                            uncheckedTrackColor = EmeraldChip,
-                            uncheckedBorderColor = EmeraldOutline
-                        )
+                        onCheckedChange = { appUpdates.setAutomatic(it) }
                     )
                 }
             }

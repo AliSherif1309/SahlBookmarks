@@ -173,4 +173,16 @@
     <string name="share_item">Share</string>
     <string name="duplicate_in_inbox">Already saved in Inbox: %1$s</string>
     <string name="duplicate_in_archive">Already saved in Archive: %1$s</string>
+
+    <!-- Phase 7: UI Family Parity (Drawer & Filter/Sort sheet) -->
+    <string name="menu">Menu</string>
+    <string name="starred_view">Starred</string>
+    <string name="filter_and_sort">Filter &amp; Sort</string>
+    <string name="filter_starred_only">Starred only</string>
+    <string name="filter_category_label">Category</string>
+    <string name="reset_filters">Reset</string>
+    <string name="drawer_section_views">Views</string>
+    <string name="drawer_section_tools">Tools</string>
+    <string name="drawer_subtitle">Offline-first bookmarks</string>
+    <string name="done">Done</string>
 </resources>

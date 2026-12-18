@@ -6,9 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -67,6 +72,7 @@ import com.sahl.bookmarks.R
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.Tag
+import com.sahl.bookmarks.ui.theme.CardEmerald
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
@@ -258,10 +264,10 @@ fun BookmarkCard(
     val borderColor = when {
         isSelected -> GoldAccent
         item.isStarred -> GoldAccent.copy(alpha = 0.55f)
-        else -> EmeraldOutline
+        else -> EmeraldOutline.copy(alpha = 0.72f)
     }
     val borderWidth = if (isSelected) 2.dp else 1.dp
-    val cardColor = if (isSelected) EmeraldSurfaceElevated else EmeraldSurface
+    val cardColor = if (isSelected) EmeraldSurfaceElevated else CardEmerald
 
     Surface(
         modifier = modifier
@@ -402,10 +408,9 @@ fun BookmarkCard(
                 ) {
                     val targetUrl = item.cleanUrl ?: item.url
                     if (!targetUrl.isNullOrBlank() && onOpenUrl != null) {
-                        CompactActionPill(
+                        PrimaryActionPill(
                             icon = Icons.AutoMirrored.Rounded.OpenInNew,
                             label = stringResource(R.string.open_link),
-                            tint = GoldAccent,
                             onClick = { onOpenUrl(targetUrl) }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -434,6 +439,39 @@ fun BookmarkCard(
 }
 
 @Composable
+private fun PrimaryActionPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = GoldAccent,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = EmeraldBackground,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = EmeraldBackground
+            )
+        }
+    }
+}
+
+@Composable
 private fun CompactActionPill(
     icon: ImageVector,
     label: String,
@@ -443,6 +481,7 @@ private fun CompactActionPill(
     Surface(
         shape = RoundedCornerShape(10.dp),
         color = EmeraldSurfaceElevated,
+        border = BorderStroke(1.dp, EmeraldOutline.copy(alpha = 0.6f)),
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -464,6 +503,49 @@ private fun CompactActionPill(
                 color = tint
             )
         }
+    }
+}
+
+@Composable
+fun SahlPillToggle(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) GoldAccent else EmeraldChip,
+        label = "sahl_toggle_track"
+    )
+    val thumbColor by animateColorAsState(
+        targetValue = if (checked) EmeraldBackground else TextSecondary,
+        label = "sahl_toggle_thumb"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) GoldAccent else EmeraldOutline,
+        label = "sahl_toggle_border"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 22.dp else 2.dp,
+        label = "sahl_toggle_offset"
+    )
+
+    Box(
+        modifier = modifier
+            .width(48.dp)
+            .height(28.dp)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(1.dp, borderColor, CircleShape)
+            .clickable { onCheckedChange(!checked) },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = thumbOffset)
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(thumbColor)
+        )
     }
 }
 
