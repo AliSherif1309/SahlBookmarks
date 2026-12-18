@@ -89,7 +89,7 @@ class ShareCaptureActivity : ComponentActivity() {
                     parsed = parsed,
                     availableTags = allTags,
                     onDismiss = { finishSilently() },
-                    onSave = { title, note, tagNames ->
+                    onSave = { title, note, tagNames, isTitleUserEdited ->
                         scope.launch {
                             repository.saveNewItem(
                                 type = parsed.type,
@@ -99,7 +99,8 @@ class ShareCaptureActivity : ComponentActivity() {
                                 domain = parsed.domain,
                                 snippetText = parsed.snippetText,
                                 note = note,
-                                tagNames = tagNames
+                                tagNames = tagNames,
+                                isTitleUserEdited = isTitleUserEdited
                             )
                             Toast.makeText(
                                 this@ShareCaptureActivity,
@@ -131,10 +132,11 @@ private fun ShareCaptureSheet(
     parsed: ParsedCapture,
     availableTags: List<Tag>,
     onDismiss: () -> Unit,
-    onSave: (title: String, note: String, tagNames: List<String>) -> Unit
+    onSave: (title: String, note: String, tagNames: List<String>, isTitleUserEdited: Boolean) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var title by remember { mutableStateOf(parsed.title) }
+    var userEditedTitle by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
     var isSaving by remember { mutableStateOf(false) }
@@ -212,7 +214,10 @@ private fun ShareCaptureSheet(
 
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it },
+                onValueChange = {
+                    title = it
+                    userEditedTitle = it.trim() != parsed.title.trim()
+                },
                 label = { Text(stringResource(R.string.title_label)) },
                 placeholder = { Text(stringResource(R.string.title_placeholder), color = TextMuted) },
                 singleLine = true,
@@ -248,7 +253,7 @@ private fun ShareCaptureSheet(
                 onClick = {
                     if (!isSaving) {
                         isSaving = true
-                        onSave(title.trim(), note.trim(), selectedTags.toList())
+                        onSave(title.trim(), note.trim(), selectedTags.toList(), userEditedTitle)
                     }
                 },
                 enabled = !isSaving,

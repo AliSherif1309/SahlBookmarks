@@ -21,12 +21,14 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -80,7 +82,8 @@ fun ManualAddSheet(
         domain: String?,
         snippetText: String?,
         note: String,
-        tagNames: List<String>
+        tagNames: List<String>,
+        isTitleUserEdited: Boolean
     ) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -245,7 +248,8 @@ fun ManualAddSheet(
                         result.domain,
                         result.snippetText,
                         note.trim(),
-                        selectedTags.toList()
+                        selectedTags.toList(),
+                        userEditedTitle
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -273,6 +277,7 @@ fun ItemDetailSheet(
     availableTags: List<Tag>,
     onDismiss: () -> Unit,
     onSave: (newTitle: String, newNote: String, tagNames: List<String>) -> Unit,
+    onRefreshTitle: (onResult: (String?) -> Unit) -> Unit,
     onOpenUrl: (String) -> Unit,
     onCopy: (String) -> Unit,
     onToggleStar: () -> Unit,
@@ -287,8 +292,11 @@ fun ItemDetailSheet(
         mutableStateOf(entry.tags.map { it.name }.toSet())
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var isRefreshing by remember { mutableStateOf(false) }
 
     val primaryPayload = item.cleanUrl ?: item.url ?: item.snippetText.orEmpty()
+    val canRefreshMetadata = item.type != ItemType.SNIPPET &&
+        !(item.cleanUrl ?: item.url).isNullOrBlank()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -423,6 +431,36 @@ fun ItemDetailSheet(
                 onValueChange = { title = it },
                 label = { Text(stringResource(R.string.title_label)) },
                 singleLine = true,
+                trailingIcon = if (canRefreshMetadata) {
+                    {
+                        IconButton(
+                            enabled = !isRefreshing,
+                            onClick = {
+                                isRefreshing = true
+                                onRefreshTitle { fetched ->
+                                    isRefreshing = false
+                                    if (!fetched.isNullOrBlank()) {
+                                        title = fetched
+                                    }
+                                }
+                            }
+                        ) {
+                            if (isRefreshing) {
+                                CircularProgressIndicator(
+                                    color = GoldAccent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.refresh_title),
+                                    tint = GoldAccent
+                                )
+                            }
+                        }
+                    }
+                } else null,
                 colors = sahlTextFieldColors(),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()

@@ -73,4 +73,23 @@
     <string name="empty_archive_subtitle">العناصر التي تؤرشفها تبقى محفوظة هنا دون إنترنت.</string>
     <string name="empty_search_title">لا توجد نتائج مطابقة</string>
     <string name="empty_search_subtitle">جرّب كلمة بحث أخرى أو تبويبًا أو وسمًا مختلفًا.</string>
+
+    <!-- Metadata refresh -->
+    <string name="refresh_title">تحديث العنوان</string>
+    <string name="refreshing_title">جارٍ جلب العنوان...</string>
+    <string name="title_refreshed_toast">تم تحديث العنوان</string>
+    <string name="title_refresh_failed_toast">تعذّر جلب العنوان (لا يوجد اتصال أو غير متاح)</string>
+
+    <!-- Local Backup (SAF) -->
+    <string name="backup_and_restore">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_subtitle">ملفات محلية 100% عبر منتقي ملفات أندرويد دون سحابة أو تسجيل دخول.</string>
+    <string name="backup_json_section">نسخة JSON (كاملة مع المقتطفات والملاحظات)</string>
+    <string name="backup_html_section">ملف Netscape HTML (متوافق مع المتصفحات)</string>
+    <string name="export_json">تصدير JSON</string>
+    <string name="import_json">استيراد JSON</string>
+    <string name="export_html">تصدير HTML</string>
+    <string name="import_html">استيراد HTML</string>
+    <string name="export_success_snackbar">تم تصدير %1$d عنصرًا</string>
+    <string name="import_success_snackbar">تم استيراد %1$d عنصرًا (تخطي %2$d مكرر)</string>
+    <string name="backup_error_snackbar">تعذّر إتمام عملية النسخ الاحتياطي</string>
 </resources>

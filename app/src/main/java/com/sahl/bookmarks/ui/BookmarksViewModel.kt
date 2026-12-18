@@ -8,15 +8,17 @@ import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.Tag
+import com.sahl.bookmarks.util.ImportResult
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class FilterState(
     val isArchived: Boolean = false,
@@ -81,6 +83,7 @@ class BookmarksViewModel(
         snippetText: String?,
         note: String,
         tagNames: List<String>,
+        isTitleUserEdited: Boolean = false,
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -92,9 +95,19 @@ class BookmarksViewModel(
                 domain = domain,
                 snippetText = snippetText,
                 note = note,
-                tagNames = tagNames
+                tagNames = tagNames,
+                isTitleUserEdited = isTitleUserEdited
             )
             onSaved()
+        }
+    }
+
+    fun refreshMetadata(itemId: Long, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val fetched = withContext(Dispatchers.IO) {
+                repository.fetchAndApplyMetadata(itemId, forceRefresh = true)
+            }
+            onResult(fetched)
         }
     }
 
@@ -134,10 +147,31 @@ class BookmarksViewModel(
         }
     }
 
-    fun createTag(name: String, onCreated: (Tag?) -> Unit = {}) {
+    fun exportJson(onReady: (Result<Pair<Int, String>>) -> Unit) {
         viewModelScope.launch {
-            val tag = repository.createTag(name)
-            onCreated(tag)
+            val result = withContext(Dispatchers.IO) { runCatching { repository.exportJson() } }
+            onReady(result)
+        }
+    }
+
+    fun exportNetscapeHtml(onReady: (Result<Pair<Int, String>>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { repository.exportNetscapeHtml() } }
+            onReady(result)
+        }
+    }
+
+    fun importJson(jsonText: String, onDone: (Result<ImportResult>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { repository.importJson(jsonText) } }
+            onDone(result)
+        }
+    }
+
+    fun importNetscapeHtml(htmlText: String, onDone: (Result<ImportResult>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { repository.importNetscapeHtml(htmlText) } }
+            onDone(result)
         }
     }
 

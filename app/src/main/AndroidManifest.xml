@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Optional background title metadata fetch only; app remains 100% offline-first. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".SahlBookmarksApp"
         android:allowBackup="false"

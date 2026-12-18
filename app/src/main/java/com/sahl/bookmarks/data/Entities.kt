@@ -21,6 +21,7 @@ data class SavedItem(
     val note: String = "",
     val isStarred: Boolean = false,
     val isArchived: Boolean = false,
+    val isTitleUserEdited: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
