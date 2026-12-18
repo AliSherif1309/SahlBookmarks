@@ -73,4 +73,23 @@
     <string name="empty_archive_subtitle">Items you archive will stay saved here offline.</string>
     <string name="empty_search_title">No matching items</string>
     <string name="empty_search_subtitle">Try another keyword, type tab, or tag filter.</string>
+
+    <!-- Metadata refresh -->
+    <string name="refresh_title">Refresh title</string>
+    <string name="refreshing_title">Fetching title...</string>
+    <string name="title_refreshed_toast">Title updated</string>
+    <string name="title_refresh_failed_toast">Could not fetch title (offline or unavailable)</string>
+
+    <!-- Local Backup (SAF) -->
+    <string name="backup_and_restore">Backup &amp; Restore</string>
+    <string name="backup_subtitle">100% local files via Android file picker. No cloud or login.</string>
+    <string name="backup_json_section">JSON Backup (Full fidelity)</string>
+    <string name="backup_html_section">Netscape HTML (Browser bookmarks)</string>
+    <string name="export_json">Export JSON</string>
+    <string name="import_json">Import JSON</string>
+    <string name="export_html">Export HTML</string>
+    <string name="import_html">Import HTML</string>
+    <string name="export_success_snackbar">Exported %1$d items</string>
+    <string name="import_success_snackbar">Imported %1$d items (%2$d duplicates skipped)</string>
+    <string name="backup_error_snackbar">Backup operation failed</string>
 </resources>

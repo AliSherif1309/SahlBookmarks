@@ -1,6 +1,8 @@
 package com.sahl.bookmarks.ui
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.FilterChip
@@ -68,6 +71,7 @@ import com.sahl.bookmarks.ui.components.BookmarkCard
 import com.sahl.bookmarks.ui.components.copyTextToClipboard
 import com.sahl.bookmarks.ui.components.openUrlInBrowser
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
+import com.sahl.bookmarks.ui.sheets.BackupSheet
 import com.sahl.bookmarks.ui.sheets.ItemDetailSheet
 import com.sahl.bookmarks.ui.sheets.ManualAddSheet
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
@@ -79,7 +83,12 @@ import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun BookmarksScreen(viewModel: BookmarksViewModel) {
@@ -92,6 +101,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
 
     var showManualAdd by remember { mutableStateOf(false) }
+    var showBackupSheet by remember { mutableStateOf(false) }
     var editingItemId by remember { mutableStateOf<Long?>(null) }
     val editingEntry = remember(editingItemId, items) {
         editingItemId?.let { id -> items.firstOrNull { it.item.id == id } }
@@ -103,6 +113,133 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val deletedMsg = stringResource(R.string.deleted_snackbar)
     val savedMsg = stringResource(R.string.saved_toast)
     val updatedMsg = stringResource(R.string.updated_toast)
+    val titleRefreshedMsg = stringResource(R.string.title_refreshed_toast)
+    val titleRefreshFailedMsg = stringResource(R.string.title_refresh_failed_toast)
+    val backupErrorMsg = stringResource(R.string.backup_error_snackbar)
+
+    fun showMessage(msg: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+        }
+    }
+
+    // SAF launchers for JSON & Netscape HTML export/import
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.exportJson { result ->
+            result.onSuccess { (count, json) ->
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                                stream.write(json.toByteArray(Charsets.UTF_8))
+                            } ?: error("Cannot open output stream")
+                        }.isSuccess
+                    }
+                    if (ok) {
+                        showMessage(context.getString(R.string.export_success_snackbar, count))
+                    } else {
+                        showMessage(backupErrorMsg)
+                    }
+                }
+            }.onFailure {
+                showMessage(backupErrorMsg)
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val content = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    }
+                }.getOrNull()
+            }
+            if (content == null) {
+                showMessage(backupErrorMsg)
+                return@launch
+            }
+            viewModel.importJson(content) { result ->
+                result.onSuccess { res ->
+                    showMessage(
+                        context.getString(
+                            R.string.import_success_snackbar,
+                            res.importedCount,
+                            res.skippedDuplicates
+                        )
+                    )
+                }.onFailure {
+                    showMessage(backupErrorMsg)
+                }
+            }
+        }
+    }
+
+    val exportHtmlLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.exportNetscapeHtml { result ->
+            result.onSuccess { (count, html) ->
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching {
+                            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                                stream.write(html.toByteArray(Charsets.UTF_8))
+                            } ?: error("Cannot open output stream")
+                        }.isSuccess
+                    }
+                    if (ok) {
+                        showMessage(context.getString(R.string.export_success_snackbar, count))
+                    } else {
+                        showMessage(backupErrorMsg)
+                    }
+                }
+            }.onFailure {
+                showMessage(backupErrorMsg)
+            }
+        }
+    }
+
+    val importHtmlLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val content = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    }
+                }.getOrNull()
+            }
+            if (content == null) {
+                showMessage(backupErrorMsg)
+                return@launch
+            }
+            viewModel.importNetscapeHtml(content) { result ->
+                result.onSuccess { res ->
+                    showMessage(
+                        context.getString(
+                            R.string.import_success_snackbar,
+                            res.importedCount,
+                            res.skippedDuplicates
+                        )
+                    )
+                }.onFailure {
+                    showMessage(backupErrorMsg)
+                }
+            }
+        }
+    }
 
     fun archiveWithUndo(entry: SavedItemWithTags) {
         val targetArchived = !entry.item.isArchived
@@ -139,7 +276,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                 .padding(innerPadding)
                 .statusBarsPadding()
         ) {
-            // Top bar: Title + Inbox/Archive toggle + Add button
+            // Top bar: Title + Inbox/Archive toggle + Backup + Add button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -156,14 +293,35 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                     modifier = Modifier.weight(1f)
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
 
                 InboxArchiveToggle(
                     isArchived = filter.isArchived,
                     onSelect = { viewModel.setArchivedView(it) }
                 )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = EmeraldSurface,
+                    border = BorderStroke(1.dp, EmeraldOutline),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showBackupSheet = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.ImportExport,
+                            contentDescription = stringResource(R.string.backup_and_restore),
+                            tint = GoldAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(6.dp))
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -367,7 +525,7 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
         ManualAddSheet(
             availableTags = allTags,
             onDismiss = { showManualAdd = false },
-            onSave = { type, title, url, cleanUrl, domain, snippetText, note, tagNames ->
+            onSave = { type, title, url, cleanUrl, domain, snippetText, note, tagNames, isTitleUserEdited ->
                 viewModel.saveNewItem(
                     type = type,
                     title = title,
@@ -376,12 +534,26 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                     domain = domain,
                     snippetText = snippetText,
                     note = note,
-                    tagNames = tagNames
+                    tagNames = tagNames,
+                    isTitleUserEdited = isTitleUserEdited
                 ) {
                     showManualAdd = false
                     Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
                 }
             }
+        )
+    }
+
+    if (showBackupSheet) {
+        val dateStamp = remember {
+            SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+        }
+        BackupSheet(
+            onDismiss = { showBackupSheet = false },
+            onExportJson = { exportJsonLauncher.launch("sahl-bookmarks-$dateStamp.json") },
+            onImportJson = { importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+            onExportHtml = { exportHtmlLauncher.launch("sahl-bookmarks-$dateStamp.html") },
+            onImportHtml = { importHtmlLauncher.launch(arrayOf("text/html", "application/xhtml+xml", "*/*")) }
         )
     }
 
@@ -401,16 +573,23 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                     Toast.makeText(context, updatedMsg, Toast.LENGTH_SHORT).show()
                 }
             },
+            onRefreshTitle = { onResult ->
+                viewModel.refreshMetadata(editingEntry.item.id) { fetched ->
+                    onResult(fetched)
+                    Toast.makeText(
+                        context,
+                        if (!fetched.isNullOrBlank()) titleRefreshedMsg else titleRefreshFailedMsg,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
             onOpenUrl = { url -> openUrlInBrowser(context, url) },
             onCopy = { text -> copyTextToClipboard(context, editingEntry.item.title, text) },
             onToggleStar = { viewModel.toggleStar(editingEntry.item) },
             onToggleArchive = { archiveWithUndo(editingEntry) },
             onDelete = {
                 viewModel.deleteItem(editingEntry.item.id)
-                scope.launch {
-                    snackbarHostState.currentSnackbarData?.dismiss()
-                    snackbarHostState.showSnackbar(deletedMsg, duration = SnackbarDuration.Short)
-                }
+                showMessage(deletedMsg)
             }
         )
     }
@@ -458,7 +637,7 @@ private fun ToggleSegment(
             .clickable(onClick = onClick)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {

@@ -3,6 +3,10 @@ package com.sahl.bookmarks.data
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.sahl.bookmarks.util.BackupManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -81,37 +85,30 @@ class BookmarkDaoTest {
             tagNames = listOf("Quotes")
         )
 
-        // Search by title
         val byTitle = dao.searchItemsOnce(isArchived = false, query = "Animations")
         assertEquals(1, byTitle.size)
         assertEquals(ItemType.YOUTUBE, byTitle.first().item.type)
 
-        // Search by domain
         val byDomain = dao.searchItemsOnce(isArchived = false, query = "docs.android.test")
         assertEquals(1, byDomain.size)
         assertEquals("Room Offline Guide", byDomain.first().item.title)
 
-        // Search by note
         val byNote = dao.searchItemsOnce(isArchived = false, query = "spring physics")
         assertEquals(1, byNote.size)
 
-        // Search by snippet text (Arabic)
         val bySnippet = dao.searchItemsOnce(isArchived = false, query = "العلم نور")
         assertEquals(1, bySnippet.size)
         assertEquals(ItemType.SNIPPET, bySnippet.first().item.type)
 
-        // Search by tag name
         val byTag = dao.searchItemsOnce(isArchived = false, query = "Database")
         assertEquals(1, byTag.size)
         assertEquals("Room Offline Guide", byTag.first().item.title)
 
-        // Filter by tagId
         val androidTag = dao.findTagByName("android")
         assertNotNull(androidTag)
         val taggedAndroid = dao.searchItemsOnce(isArchived = false, tagId = androidTag!!.id)
         assertEquals(2, taggedAndroid.size)
 
-        // Filter by type
         val onlyYoutube = dao.searchItemsOnce(isArchived = false, type = ItemType.YOUTUBE)
         assertEquals(1, onlyYoutube.size)
     }
@@ -141,13 +138,11 @@ class BookmarkDaoTest {
             tagNames = emptyList()
         )
 
-        // Star first item so it floats above newer second item
         dao.setStarred(firstId, true, 3000L)
         val inboxOrdered = dao.searchItemsOnce(isArchived = false)
         assertEquals(listOf(firstId, secondId), inboxOrdered.map { it.item.id })
         assertTrue(inboxOrdered.first().item.isStarred)
 
-        // Archive first item
         dao.setArchived(firstId, true, 4000L)
         val inboxAfterArchive = dao.searchItemsOnce(isArchived = false)
         assertEquals(listOf(secondId), inboxAfterArchive.map { it.item.id })
@@ -156,14 +151,133 @@ class BookmarkDaoTest {
         assertEquals(listOf(firstId), archiveItems.map { it.item.id })
         assertTrue(archiveItems.first().item.isArchived)
 
-        // Undo archive
         dao.setArchived(firstId, false, 5000L)
         assertFalse(dao.getItemWithTags(firstId)!!.item.isArchived)
         assertEquals(2, dao.searchItemsOnce(isArchived = false).size)
 
-        // Delete item
         dao.deleteItemById(firstId)
         assertNull(dao.getItemWithTags(firstId))
         assertEquals(1, dao.searchItemsOnce(isArchived = false).size)
+    }
+
+    @Test
+    fun metadataFetchRespectsUserEditedTitleUnlessForced() = runTest {
+        val repository = BookmarkRepository(
+            dao = dao,
+            backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            titleFetcher = { _, _ -> "Fetched Page Title" }
+        )
+
+        val autoId = dao.saveItemWithTags(
+            item = SavedItem(
+                type = ItemType.LINK,
+                title = "example.test",
+                cleanUrl = testUrl("example.test/auto"),
+                domain = "example.test",
+                isTitleUserEdited = false,
+                createdAt = 1000L,
+                updatedAt = 1000L
+            ),
+            tagNames = emptyList()
+        )
+
+        val editedId = dao.saveItemWithTags(
+            item = SavedItem(
+                type = ItemType.LINK,
+                title = "My Custom Title",
+                cleanUrl = testUrl("example.test/custom"),
+                domain = "example.test",
+                isTitleUserEdited = true,
+                createdAt = 2000L,
+                updatedAt = 2000L
+            ),
+            tagNames = emptyList()
+        )
+
+        // Auto-titled item gets updated
+        assertEquals("Fetched Page Title", repository.fetchAndApplyMetadata(autoId, forceRefresh = false))
+        assertEquals("Fetched Page Title", dao.getItemWithTags(autoId)!!.item.title)
+
+        // User-edited item is NOT overwritten on automatic fetch
+        assertNull(repository.fetchAndApplyMetadata(editedId, forceRefresh = false))
+        assertEquals("My Custom Title", dao.getItemWithTags(editedId)!!.item.title)
+
+        // Manual refresh (forceRefresh = true) updates user-edited item on demand
+        assertEquals("Fetched Page Title", repository.fetchAndApplyMetadata(editedId, forceRefresh = true))
+        assertEquals("Fetched Page Title", dao.getItemWithTags(editedId)!!.item.title)
+    }
+
+    @Test
+    fun jsonImportDeduplicatesByCleanUrlOrSnippetAndCreatedAt() = runTest {
+        val repository = BookmarkRepository(
+            dao = dao,
+            backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            titleFetcher = { _, _ -> null }
+        )
+
+        val existingUrl = testUrl("example.test/same")
+        dao.saveItemWithTags(
+            item = SavedItem(
+                type = ItemType.LINK,
+                title = "Existing Link",
+                cleanUrl = existingUrl,
+                domain = "example.test",
+                createdAt = 5000L,
+                updatedAt = 5000L
+            ),
+            tagNames = listOf("Existing")
+        )
+        dao.saveItemWithTags(
+            item = SavedItem(
+                type = ItemType.SNIPPET,
+                title = "Existing Snippet",
+                snippetText = "Keep offline",
+                createdAt = 6000L,
+                updatedAt = 6000L
+            ),
+            tagNames = emptyList()
+        )
+
+        val payload = BackupManager.exportJson(
+            listOf(
+                SavedItemWithTags(
+                    item = SavedItem(
+                        type = ItemType.LINK,
+                        title = "Existing Link",
+                        cleanUrl = existingUrl,
+                        domain = "example.test",
+                        createdAt = 5000L,
+                        updatedAt = 5000L
+                    ),
+                    tags = listOf(Tag(1L, "Existing"))
+                ),
+                SavedItemWithTags(
+                    item = SavedItem(
+                        type = ItemType.SNIPPET,
+                        title = "Existing Snippet",
+                        snippetText = "Keep offline",
+                        createdAt = 6000L,
+                        updatedAt = 6000L
+                    ),
+                    tags = emptyList()
+                ),
+                SavedItemWithTags(
+                    item = SavedItem(
+                        type = ItemType.LINK,
+                        title = "Brand New Link",
+                        cleanUrl = testUrl("example.test/new"),
+                        domain = "example.test",
+                        createdAt = 7000L,
+                        updatedAt = 7000L
+                    ),
+                    tags = listOf(Tag(2L, "Imported"))
+                )
+            )
+        )
+
+        val result = repository.importJson(payload)
+        assertEquals(1, result.importedCount)
+        assertEquals(2, result.skippedDuplicates)
+        assertEquals(3, dao.getAllItemsWithTagsOnce().size)
     }
 }

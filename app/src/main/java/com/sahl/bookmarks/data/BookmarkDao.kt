@@ -87,6 +87,10 @@ interface BookmarkDao {
     ): List<SavedItemWithTags>
 
     @Transaction
+    @Query("SELECT * FROM saved_items ORDER BY createdAt DESC")
+    suspend fun getAllItemsWithTagsOnce(): List<SavedItemWithTags>
+
+    @Transaction
     @Query("SELECT * FROM saved_items WHERE id = :id")
     suspend fun getItemWithTags(id: Long): SavedItemWithTags?
 
@@ -95,6 +99,14 @@ interface BookmarkDao {
 
     @Update
     suspend fun updateItem(item: SavedItem)
+
+    @Query("UPDATE saved_items SET title = :title, updatedAt = :updatedAt WHERE id = :id AND (:force = 1 OR isTitleUserEdited = 0)")
+    suspend fun updateTitleFromMetadata(
+        id: Long,
+        title: String,
+        force: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
 
     @Query("DELETE FROM saved_items WHERE id = :id")
     suspend fun deleteItemById(id: Long)
