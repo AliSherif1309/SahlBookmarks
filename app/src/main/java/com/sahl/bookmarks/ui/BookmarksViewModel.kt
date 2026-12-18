@@ -7,7 +7,9 @@ import com.sahl.bookmarks.data.BookmarkRepository
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.SavedItemWithTags
+import com.sahl.bookmarks.data.SortOrder
 import com.sahl.bookmarks.data.Tag
+import com.sahl.bookmarks.data.TagWithCount
 import com.sahl.bookmarks.util.ImportResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +26,8 @@ data class FilterState(
     val isArchived: Boolean = false,
     val type: ItemType? = null,
     val tagId: Long? = null,
-    val query: String = ""
+    val query: String = "",
+    val sortOrder: SortOrder = SortOrder.NEWEST
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -41,7 +44,8 @@ class BookmarksViewModel(
                 isArchived = filter.isArchived,
                 type = filter.type,
                 tagId = filter.tagId,
-                query = filter.query
+                query = filter.query,
+                sortOrder = filter.sortOrder
             )
         }
         .stateIn(
@@ -51,6 +55,13 @@ class BookmarksViewModel(
         )
 
     val allTags: StateFlow<List<Tag>> = repository.observeAllTags()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    val tagsWithCount: StateFlow<List<TagWithCount>> = repository.observeTagsWithCount()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
@@ -72,6 +83,10 @@ class BookmarksViewModel(
     fun setTagFilter(tagId: Long?) {
         val current = _filterState.value.tagId
         _filterState.value = _filterState.value.copy(tagId = if (current == tagId) null else tagId)
+    }
+
+    fun setSortOrder(sortOrder: SortOrder) {
+        _filterState.value = _filterState.value.copy(sortOrder = sortOrder)
     }
 
     fun saveNewItem(
@@ -144,6 +159,82 @@ class BookmarksViewModel(
     fun deleteItem(itemId: Long) {
         viewModelScope.launch {
             repository.deleteItem(itemId)
+        }
+    }
+
+    // Phase 4: Bulk operations
+    fun bulkSetStarred(ids: List<Long>, starred: Boolean, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.bulkSetStarred(ids, starred)
+            onDone()
+        }
+    }
+
+    fun bulkSetArchived(ids: List<Long>, archived: Boolean, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.bulkSetArchived(ids, archived)
+            onDone()
+        }
+    }
+
+    fun bulkAddTags(itemIds: List<Long>, tagNames: List<String>, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.bulkAddTags(itemIds, tagNames)
+            onDone()
+        }
+    }
+
+    fun bulkRemoveTags(itemIds: List<Long>, tagIds: List<Long>, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.bulkRemoveTags(itemIds, tagIds)
+            onDone()
+        }
+    }
+
+    fun bulkDeleteWithUndo(ids: List<Long>, onDeleted: (List<SavedItemWithTags>) -> Unit) {
+        viewModelScope.launch {
+            val snapshot = repository.bulkDeleteItemsWithSnapshot(ids)
+            onDeleted(snapshot)
+        }
+    }
+
+    fun restoreDeletedItems(entries: List<SavedItemWithTags>) {
+        viewModelScope.launch {
+            repository.restoreItemsWithTags(entries)
+        }
+    }
+
+    // Phase 4: Tag Manager
+    fun createTag(name: String) {
+        viewModelScope.launch {
+            repository.createTag(name)
+        }
+    }
+
+    fun renameTag(tagId: Long, newName: String, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = repository.renameTag(tagId, newName)
+            onDone(ok)
+        }
+    }
+
+    fun mergeTags(sourceTagId: Long, targetTagId: Long, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val ok = repository.mergeTags(sourceTagId, targetTagId)
+            if (ok && _filterState.value.tagId == sourceTagId) {
+                _filterState.value = _filterState.value.copy(tagId = targetTagId)
+            }
+            onDone(ok)
+        }
+    }
+
+    fun deleteTag(tagId: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteTag(tagId)
+            if (_filterState.value.tagId == tagId) {
+                _filterState.value = _filterState.value.copy(tagId = null)
+            }
+            onDone()
         }
     }
 

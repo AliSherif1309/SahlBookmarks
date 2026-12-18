@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +53,7 @@ import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.components.TypeBadge
+import com.sahl.bookmarks.ui.components.readClipboardText
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.sheets.addTagName
 import com.sahl.bookmarks.ui.sheets.toggleTagName
@@ -77,7 +83,7 @@ class ShareCaptureActivity : ComponentActivity() {
             return
         }
 
-        val parsed = UrlCleaner.parseSharedInput(sharedText, sharedSubject)
+        val initialParsed = UrlCleaner.parseSharedInput(sharedText, sharedSubject)
         val repository = (application as SahlBookmarksApp).repository
 
         setContent {
@@ -86,18 +92,18 @@ class ShareCaptureActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
 
                 ShareCaptureSheet(
-                    parsed = parsed,
+                    initialParsed = initialParsed,
                     availableTags = allTags,
                     onDismiss = { finishSilently() },
-                    onSave = { title, note, tagNames, isTitleUserEdited ->
+                    onSave = { currentParsed, title, note, tagNames, isTitleUserEdited ->
                         scope.launch {
                             repository.saveNewItem(
-                                type = parsed.type,
-                                title = title.ifBlank { parsed.title },
-                                url = parsed.rawUrl,
-                                cleanUrl = parsed.cleanUrl,
-                                domain = parsed.domain,
-                                snippetText = parsed.snippetText,
+                                type = currentParsed.type,
+                                title = title.ifBlank { currentParsed.title },
+                                url = currentParsed.rawUrl,
+                                cleanUrl = currentParsed.cleanUrl,
+                                domain = currentParsed.domain,
+                                snippetText = currentParsed.snippetText,
                                 note = note,
                                 tagNames = tagNames,
                                 isTitleUserEdited = isTitleUserEdited
@@ -129,13 +135,15 @@ class ShareCaptureActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShareCaptureSheet(
-    parsed: ParsedCapture,
+    initialParsed: ParsedCapture,
     availableTags: List<Tag>,
     onDismiss: () -> Unit,
-    onSave: (title: String, note: String, tagNames: List<String>, isTitleUserEdited: Boolean) -> Unit
+    onSave: (ParsedCapture, title: String, note: String, tagNames: List<String>, isTitleUserEdited: Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var title by remember { mutableStateOf(parsed.title) }
+    var parsed by remember { mutableStateOf(initialParsed) }
+    var title by remember { mutableStateOf(initialParsed.title) }
     var userEditedTitle by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
@@ -212,6 +220,40 @@ private fun ShareCaptureSheet(
                 }
             }
 
+            OutlinedButton(
+                onClick = {
+                    val clip = readClipboardText(context)
+                    if (clip.isNullOrBlank()) {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.clipboard_empty_toast),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        val reparsed = UrlCleaner.parseSharedInput(clip)
+                        parsed = reparsed
+                        if (!userEditedTitle) {
+                            title = reparsed.title
+                        }
+                    }
+                },
+                border = BorderStroke(1.dp, EmeraldOutline),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ContentPaste,
+                    contentDescription = null,
+                    tint = GoldAccent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.paste_from_clipboard),
+                    color = GoldAccent
+                )
+            }
+
             OutlinedTextField(
                 value = title,
                 onValueChange = {
@@ -253,7 +295,7 @@ private fun ShareCaptureSheet(
                 onClick = {
                     if (!isSaving) {
                         isSaving = true
-                        onSave(title.trim(), note.trim(), selectedTags.toList(), userEditedTitle)
+                        onSave(parsed, title.trim(), note.trim(), selectedTags.toList(), userEditedTitle)
                     }
                 },
                 enabled = !isSaving,

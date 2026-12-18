@@ -73,3 +73,8 @@ data class SavedItemWithTags(
     )
     val tags: List<Tag>
 )
+
+data class TagWithCount(
+    @Embedded val tag: Tag,
+    val itemCount: Int
+)

@@ -92,4 +92,44 @@
     <string name="export_success_snackbar">Exported %1$d items</string>
     <string name="import_success_snackbar">Imported %1$d items (%2$d duplicates skipped)</string>
     <string name="backup_error_snackbar">Backup operation failed</string>
+
+    <!-- Phase 4: Bulk selection -->
+    <string name="select_items">Select</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="select_all">Select all</string>
+    <string name="deselect_all">Clear selection</string>
+    <string name="bulk_tags">Tags</string>
+    <string name="bulk_tags_title">Manage tags for %1$d items</string>
+    <string name="bulk_add_tags">Add tags</string>
+    <string name="bulk_remove_tags">Remove tags</string>
+    <string name="bulk_starred_snackbar">Starred %1$d items</string>
+    <string name="bulk_unstarred_snackbar">Unstarred %1$d items</string>
+    <string name="bulk_archived_snackbar">Archived %1$d items</string>
+    <string name="bulk_unarchived_snackbar">Restored %1$d items to Inbox</string>
+    <string name="bulk_deleted_snackbar">Deleted %1$d items</string>
+    <string name="bulk_tags_updated_snackbar">Updated tags on %1$d items</string>
+
+    <!-- Phase 4: Tag Manager -->
+    <string name="manage_tags">Manage tags</string>
+    <string name="tag_count_label">%1$d items</string>
+    <string name="no_tags_yet">No tags yet. Add one below or when saving an item.</string>
+    <string name="rename_tag">Rename</string>
+    <string name="rename_tag_title">Rename tag</string>
+    <string name="merge_tag">Merge</string>
+    <string name="merge_tag_title">Merge "%1$s" into…</string>
+    <string name="delete_tag">Delete</string>
+    <string name="delete_tag_title">Delete tag?</string>
+    <string name="delete_tag_message">Remove "#%1$s" from all bookmarks? Your bookmarks will stay safe.</string>
+    <string name="tag_renamed_snackbar">Tag renamed</string>
+    <string name="tag_merged_snackbar">Tags merged</string>
+    <string name="tag_deleted_snackbar">Tag deleted</string>
+
+    <!-- Phase 4: Clipboard & Sorting -->
+    <string name="paste_from_clipboard">Paste from Clipboard</string>
+    <string name="clipboard_empty_toast">Clipboard is empty</string>
+    <string name="sort_label">Sort</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_domain">Domain</string>
 </resources>

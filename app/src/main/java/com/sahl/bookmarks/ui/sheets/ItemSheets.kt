@@ -170,6 +170,41 @@ fun ManualAddSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            val context = androidx.compose.ui.platform.LocalContext.current
+            OutlinedButton(
+                onClick = {
+                    val clip = com.sahl.bookmarks.ui.components.readClipboardText(context)
+                    if (clip.isNullOrBlank()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            context.getString(R.string.clipboard_empty_toast),
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        rawInput = clip
+                        showEmptyError = false
+                        if (!userEditedTitle) {
+                            titleOverride = UrlCleaner.parseSharedInput(clip).title
+                        }
+                    }
+                },
+                border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.7f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.ContentCopy,
+                    contentDescription = null,
+                    tint = GoldAccent,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.paste_from_clipboard),
+                    color = GoldAccent
+                )
+            }
+
             if (parsed?.cleanUrl != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),

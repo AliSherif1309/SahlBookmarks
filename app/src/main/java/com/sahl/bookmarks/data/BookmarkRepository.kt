@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class BookmarkRepository(
@@ -20,21 +21,34 @@ class BookmarkRepository(
         isArchived: Boolean,
         type: ItemType?,
         tagId: Long?,
-        query: String
+        query: String,
+        sortOrder: SortOrder = SortOrder.NEWEST
     ): Flow<List<SavedItemWithTags>> = dao.observeItems(
         isArchived = isArchived,
         type = type,
         tagId = tagId,
         query = query.trim()
-    )
+    ).map { entries -> sortOrder.sortEntries(entries) }
 
     fun observeAllTags(): Flow<List<Tag>> = dao.observeAllTags()
+
+    fun observeTagsWithCount(): Flow<List<TagWithCount>> = dao.observeTagsWithCount()
 
     suspend fun getAllTags(): List<Tag> = dao.getAllTags()
 
     suspend fun createTag(name: String): Tag? {
         val id = dao.getOrCreateTagId(name) ?: return null
         return dao.findTagByName(name.trim()) ?: Tag(id = id, name = name.trim())
+    }
+
+    suspend fun renameTag(tagId: Long, newName: String): Boolean =
+        dao.renameTag(tagId, newName)
+
+    suspend fun mergeTags(sourceTagId: Long, targetTagId: Long): Boolean =
+        dao.mergeTags(sourceTagId, targetTagId)
+
+    suspend fun deleteTag(tagId: Long) {
+        dao.deleteTagById(tagId)
     }
 
     suspend fun saveNewItem(
@@ -121,6 +135,38 @@ class BookmarkRepository(
 
     suspend fun deleteItem(itemId: Long) {
         dao.deleteItemById(itemId)
+    }
+
+    suspend fun bulkSetStarred(ids: List<Long>, starred: Boolean) {
+        if (ids.isEmpty()) return
+        dao.setStarredBulk(ids, starred, System.currentTimeMillis())
+    }
+
+    suspend fun bulkSetArchived(ids: List<Long>, archived: Boolean) {
+        if (ids.isEmpty()) return
+        dao.setArchivedBulk(ids, archived, System.currentTimeMillis())
+    }
+
+    suspend fun bulkAddTags(itemIds: List<Long>, tagNames: List<String>) {
+        if (itemIds.isEmpty() || tagNames.isEmpty()) return
+        dao.addTagsToItems(itemIds, tagNames)
+    }
+
+    suspend fun bulkRemoveTags(itemIds: List<Long>, tagIds: List<Long>) {
+        if (itemIds.isEmpty() || tagIds.isEmpty()) return
+        dao.deleteTagsForItems(itemIds, tagIds)
+    }
+
+    suspend fun bulkDeleteItemsWithSnapshot(ids: List<Long>): List<SavedItemWithTags> {
+        if (ids.isEmpty()) return emptyList()
+        val snapshot = dao.getItemsWithTagsByIds(ids)
+        dao.deleteItemsByIds(ids)
+        return snapshot
+    }
+
+    suspend fun restoreItemsWithTags(entries: List<SavedItemWithTags>) {
+        if (entries.isEmpty()) return
+        dao.restoreItemsWithTags(entries)
     }
 
     suspend fun exportJson(): Pair<Int, String> {
