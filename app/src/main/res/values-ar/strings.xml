@@ -132,4 +132,40 @@
     <string name="sort_oldest">الأقدم</string>
     <string name="sort_title">العنوان</string>
     <string name="sort_domain">النطاق</string>
+
+    <!-- Phase 5: Top bar, Settings & In-App Updater -->
+    <string name="topbar_title">المرجعيات</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_language_section">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="language_en">English</string>
+    <string name="language_ar">العربية</string>
+    <string name="settings_appearance_section">المظهر</string>
+    <string name="appearance_emerald">زمرد سهل</string>
+    <string name="appearance_deep_emerald">زمرد داكن</string>
+    <string name="settings_data_section">البيانات والتنظيم</string>
+    <string name="settings_backup_subtitle">تصدير أو استيراد JSON و HTML محليًا</string>
+    <string name="settings_tags_subtitle">إعادة تسمية الوسوم أو دمجها أو حذفها</string>
+    <string name="settings_about_section">حول التطبيق</string>
+    <string name="settings_about_subtitle">دون إنترنت 100% · دون تسجيل دخول · تطبيقات سهل</string>
+    <string name="settings_repo_label">مستودع GitHub</string>
+
+    <!-- Updates (ported from SahlTasks) -->
+    <string name="update_section">التحديثات</string>
+    <string name="update_version">الإصدار %1$s</string>
+    <string name="update_check_prompt">التحقق من GitHub لوجود إصدار أحدث</string>
+    <string name="update_check">التحقق من التحديثات</string>
+    <string name="update_checking">جاري التحقق من التحديثات…</string>
+    <string name="update_current">لديك أحدث إصدار</string>
+    <string name="update_available">الإصدار %1$s متاح</string>
+    <string name="update_error">تعذّر التحقق من التحديثات</string>
+    <string name="update_auto">التحقق التلقائي</string>
+    <string name="update_on">مرة يوميًا</string>
+    <string name="update_off">يدويًا فقط</string>
+    <string name="update_later">لاحقًا</string>
+    <string name="update_now">تحديث</string>
+    <string name="update_downloading">جاري تنزيل التحديث…</string>
+    <string name="update_progress">جاري التنزيل… %1$d%%</string>
+    <string name="update_open_browser">تعذّر تنزيل التحديث. هل تريد فتح صفحة الإصدار؟</string>
+    <string name="update_browser">فتح الصفحة</string>
 </resources>

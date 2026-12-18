@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 val EmeraldBackground = Color(0xFF091E18)
+val DeepEmeraldBackground = Color(0xFF05120E)
 val EmeraldSurface = Color(0xFF102B23)
 val EmeraldSurfaceElevated = Color(0xFF15362C)
 val EmeraldChip = Color(0xFF1B4236)
@@ -43,6 +44,12 @@ private val SahlDarkColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF1D4035),
     error = DangerRed,
     onError = Color.White
+)
+
+private val SahlDeepEmeraldColorScheme = SahlDarkColorScheme.copy(
+    background = DeepEmeraldBackground,
+    surface = EmeraldBackground,
+    surfaceVariant = EmeraldSurface
 )
 
 private val SahlTypography = Typography(
@@ -94,9 +101,12 @@ private val SahlTypography = Typography(
 )
 
 @Composable
-fun SahlBookmarksTheme(content: @Composable () -> Unit) {
+fun SahlBookmarksTheme(
+    deepEmerald: Boolean = false,
+    content: @Composable () -> Unit
+) {
     MaterialTheme(
-        colorScheme = SahlDarkColorScheme,
+        colorScheme = if (deepEmerald) SahlDeepEmeraldColorScheme else SahlDarkColorScheme,
         typography = SahlTypography,
         content = content
     )

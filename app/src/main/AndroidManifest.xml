@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Optional background title metadata fetch only; app remains 100% offline-first. -->
+    <!-- Optional background title metadata fetch & GitHub release checks; app remains 100% offline-first. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".SahlBookmarksApp"
@@ -14,6 +15,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.SahlBookmarks"
         android:usesCleartextTraffic="false">
+
+        <provider
+            android:name=".UpdateProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <activity
             android:name=".MainActivity"
