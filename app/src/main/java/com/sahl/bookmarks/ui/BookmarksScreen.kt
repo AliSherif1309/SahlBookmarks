@@ -1,0 +1,521 @@
+package com.sahl.bookmarks.ui
+
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.TabRowDefaults
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.sahl.bookmarks.R
+import com.sahl.bookmarks.data.ItemType
+import com.sahl.bookmarks.data.SavedItemWithTags
+import com.sahl.bookmarks.ui.components.BookmarkCard
+import com.sahl.bookmarks.ui.components.copyTextToClipboard
+import com.sahl.bookmarks.ui.components.openUrlInBrowser
+import com.sahl.bookmarks.ui.components.sahlTextFieldColors
+import com.sahl.bookmarks.ui.sheets.ItemDetailSheet
+import com.sahl.bookmarks.ui.sheets.ManualAddSheet
+import com.sahl.bookmarks.ui.theme.EmeraldBackground
+import com.sahl.bookmarks.ui.theme.EmeraldChip
+import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSurface
+import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
+import com.sahl.bookmarks.ui.theme.GoldAccent
+import com.sahl.bookmarks.ui.theme.TextMuted
+import com.sahl.bookmarks.ui.theme.TextPrimary
+import com.sahl.bookmarks.ui.theme.TextSecondary
+import kotlinx.coroutines.launch
+
+@Composable
+fun BookmarksScreen(viewModel: BookmarksViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val filter by viewModel.filterState.collectAsStateWithLifecycle()
+    val items by viewModel.items.collectAsStateWithLifecycle()
+    val allTags by viewModel.allTags.collectAsStateWithLifecycle()
+
+    var showManualAdd by remember { mutableStateOf(false) }
+    var editingItemId by remember { mutableStateOf<Long?>(null) }
+    val editingEntry = remember(editingItemId, items) {
+        editingItemId?.let { id -> items.firstOrNull { it.item.id == id } }
+    }
+
+    val undoLabel = stringResource(R.string.undo)
+    val archivedMsg = stringResource(R.string.archived_snackbar)
+    val unarchivedMsg = stringResource(R.string.unarchived_snackbar)
+    val deletedMsg = stringResource(R.string.deleted_snackbar)
+    val savedMsg = stringResource(R.string.saved_toast)
+    val updatedMsg = stringResource(R.string.updated_toast)
+
+    fun archiveWithUndo(entry: SavedItemWithTags) {
+        val targetArchived = !entry.item.isArchived
+        viewModel.setArchived(entry.item.id, targetArchived)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = if (targetArchived) archivedMsg else unarchivedMsg,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.setArchived(entry.item.id, !targetArchived)
+            }
+        }
+    }
+
+    Scaffold(
+        containerColor = EmeraldBackground,
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    containerColor = EmeraldSurfaceElevated,
+                    contentColor = TextPrimary,
+                    actionColor = GoldAccent
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .statusBarsPadding()
+        ) {
+            // Top bar: Title + Inbox/Archive toggle + Add button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GoldAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                InboxArchiveToggle(
+                    isArchived = filter.isArchived,
+                    onSelect = { viewModel.setArchivedView(it) }
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoldAccent,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showManualAdd = true }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.add_bookmark),
+                            tint = EmeraldBackground,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+
+            // Instant search bar
+            OutlinedTextField(
+                value = filter.query,
+                onValueChange = { viewModel.setSearchQuery(it) },
+                placeholder = {
+                    Text(
+                        text = stringResource(R.string.search_hint),
+                        color = TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = null,
+                        tint = GoldAccent
+                    )
+                },
+                trailingIcon = {
+                    if (filter.query.isNotEmpty()) {
+                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.clear_search),
+                                tint = TextSecondary
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                colors = sahlTextFieldColors(),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Type filter tabs
+            val tabs = listOf(
+                null to stringResource(R.string.filter_all),
+                ItemType.YOUTUBE to stringResource(R.string.filter_youtube),
+                ItemType.LINK to stringResource(R.string.filter_links),
+                ItemType.SNIPPET to stringResource(R.string.filter_snippets)
+            )
+            val selectedTabIndex = tabs.indexOfFirst { it.first == filter.type }.coerceAtLeast(0)
+
+            TabRow(
+                selectedTabIndex = selectedTabIndex,
+                containerColor = EmeraldBackground,
+                contentColor = GoldAccent,
+                indicator = { tabPositions ->
+                    TabRowDefaults.SecondaryIndicator(
+                        modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
+                        color = GoldAccent,
+                        height = 2.5.dp
+                    )
+                },
+                divider = {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(EmeraldOutline.copy(alpha = 0.6f))
+                    )
+                }
+            ) {
+                tabs.forEachIndexed { index, (type, label) ->
+                    val selected = index == selectedTabIndex
+                    Tab(
+                        selected = selected,
+                        onClick = { viewModel.setTypeFilter(type) },
+                        text = {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) GoldAccent else TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    )
+                }
+            }
+
+            // Horizontal tag filter chips
+            if (allTags.isNotEmpty()) {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        val allSelected = filter.tagId == null
+                        FilterChip(
+                            selected = allSelected,
+                            onClick = { if (!allSelected) viewModel.setTagFilter(filter.tagId) },
+                            label = { Text(stringResource(R.string.all_tags)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = EmeraldChip,
+                                labelColor = TextSecondary,
+                                selectedContainerColor = GoldAccent,
+                                selectedLabelColor = EmeraldBackground
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = allSelected,
+                                borderColor = EmeraldOutline,
+                                selectedBorderColor = GoldAccent
+                            )
+                        )
+                    }
+
+                    items(allTags, key = { it.id }) { tag ->
+                        val selected = filter.tagId == tag.id
+                        FilterChip(
+                            selected = selected,
+                            onClick = { viewModel.setTagFilter(tag.id) },
+                            label = { Text("#${tag.name}") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = EmeraldChip,
+                                labelColor = TextSecondary,
+                                selectedContainerColor = GoldAccent,
+                                selectedLabelColor = EmeraldBackground
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                enabled = true,
+                                selected = selected,
+                                borderColor = EmeraldOutline,
+                                selectedBorderColor = GoldAccent
+                            )
+                        )
+                    }
+                }
+            } else {
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            // Items list or empty state
+            if (items.isEmpty()) {
+                val hasActiveFilter = filter.query.isNotBlank() ||
+                    filter.type != null ||
+                    filter.tagId != null
+                EmptyBookmarksState(
+                    isArchived = filter.isArchived,
+                    hasActiveFilter = hasActiveFilter,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 32.dp)
+                )
+            } else {
+                LazyColumn(
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(items, key = { it.item.id }) { entry ->
+                        val copyText = entry.item.cleanUrl ?: entry.item.url ?: entry.item.snippetText.orEmpty()
+                        BookmarkCard(
+                            entry = entry,
+                            onClick = { editingItemId = entry.item.id },
+                            onToggleStar = { viewModel.toggleStar(entry.item) },
+                            onOpenUrl = if (entry.item.type != ItemType.SNIPPET) {
+                                { url -> openUrlInBrowser(context, url) }
+                            } else null,
+                            onCopy = {
+                                if (copyText.isNotBlank()) {
+                                    copyTextToClipboard(context, entry.item.title, copyText)
+                                }
+                            },
+                            onToggleArchive = { archiveWithUndo(entry) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showManualAdd) {
+        ManualAddSheet(
+            availableTags = allTags,
+            onDismiss = { showManualAdd = false },
+            onSave = { type, title, url, cleanUrl, domain, snippetText, note, tagNames ->
+                viewModel.saveNewItem(
+                    type = type,
+                    title = title,
+                    url = url,
+                    cleanUrl = cleanUrl,
+                    domain = domain,
+                    snippetText = snippetText,
+                    note = note,
+                    tagNames = tagNames
+                ) {
+                    showManualAdd = false
+                    Toast.makeText(context, savedMsg, Toast.LENGTH_SHORT).show()
+                }
+            }
+        )
+    }
+
+    if (editingEntry != null) {
+        ItemDetailSheet(
+            entry = editingEntry,
+            availableTags = allTags,
+            onDismiss = { editingItemId = null },
+            onSave = { newTitle, newNote, tagNames ->
+                viewModel.updateItemDetails(
+                    existing = editingEntry.item,
+                    newTitle = newTitle,
+                    newNote = newNote,
+                    tagNames = tagNames
+                ) {
+                    editingItemId = null
+                    Toast.makeText(context, updatedMsg, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onOpenUrl = { url -> openUrlInBrowser(context, url) },
+            onCopy = { text -> copyTextToClipboard(context, editingEntry.item.title, text) },
+            onToggleStar = { viewModel.toggleStar(editingEntry.item) },
+            onToggleArchive = { archiveWithUndo(editingEntry) },
+            onDelete = {
+                viewModel.deleteItem(editingEntry.item.id)
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(deletedMsg, duration = SnackbarDuration.Short)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun InboxArchiveToggle(
+    isArchived: Boolean,
+    onSelect: (Boolean) -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = EmeraldSurface,
+        border = BorderStroke(1.dp, EmeraldOutline)
+    ) {
+        Row(modifier = Modifier.padding(3.dp)) {
+            ToggleSegment(
+                selected = !isArchived,
+                icon = Icons.Rounded.Inbox,
+                label = stringResource(R.string.inbox),
+                onClick = { onSelect(false) }
+            )
+            ToggleSegment(
+                selected = isArchived,
+                icon = Icons.Rounded.Archive,
+                label = stringResource(R.string.archive),
+                onClick = { onSelect(true) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ToggleSegment(
+    selected: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(9.dp),
+        color = if (selected) GoldAccent else androidx.compose.ui.graphics.Color.Transparent,
+        modifier = Modifier
+            .clip(RoundedCornerShape(9.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (selected) EmeraldBackground else TextSecondary,
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) EmeraldBackground else TextSecondary
+            )
+        }
+    }
+}
+
+@Composable
+private fun EmptyBookmarksState(
+    isArchived: Boolean,
+    hasActiveFilter: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val (title, subtitle) = when {
+        hasActiveFilter -> stringResource(R.string.empty_search_title) to
+            stringResource(R.string.empty_search_subtitle)
+        isArchived -> stringResource(R.string.empty_archive_title) to
+            stringResource(R.string.empty_archive_subtitle)
+        else -> stringResource(R.string.empty_inbox_title) to
+            stringResource(R.string.empty_inbox_subtitle)
+    }
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.BookmarkBorder,
+            contentDescription = null,
+            tint = GoldAccent.copy(alpha = 0.65f),
+            modifier = Modifier.size(56.dp)
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimary,
+            textAlign = TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyMedium,
+            color = TextSecondary,
+            textAlign = TextAlign.Center
+        )
+    }
+}

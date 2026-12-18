@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">سهل للروابط</string>
+    <string name="union_short_label">الروابط</string>
+    <string name="share_capture_label">حفظ في سهل للروابط</string>
+
+    <!-- Navigation & views -->
+    <string name="inbox">الوارد</string>
+    <string name="archive">الأرشيف</string>
+    <string name="add_bookmark">إضافة عنصر</string>
+    <string name="search_hint">ابحث في العناوين والنطاقات والملاحظات والوسوم...</string>
+    <string name="clear_search">مسح البحث</string>
+
+    <!-- Filter tabs -->
+    <string name="filter_all">الكل</string>
+    <string name="filter_youtube">يوتيوب</string>
+    <string name="filter_links">الروابط</string>
+    <string name="filter_snippets">المقتطفات</string>
+    <string name="all_tags">كل الوسوم</string>
+
+    <!-- Item types -->
+    <string name="type_youtube">يوتيوب</string>
+    <string name="type_link">رابط</string>
+    <string name="type_snippet">مقتطف</string>
+
+    <!-- Actions -->
+    <string name="save">حفظ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="delete">حذف</string>
+    <string name="undo">تراجع</string>
+    <string name="open_link">فتح</string>
+    <string name="copy">نسخ</string>
+    <string name="copy_clean_url">نسخ الرابط النظيف</string>
+    <string name="copy_snippet">نسخ المقتطف</string>
+    <string name="star">تمييز بنجمة</string>
+    <string name="unstar">إزالة النجمة</string>
+    <string name="archive_action">أرشفة</string>
+    <string name="unarchive_action">إعادة للوارد</string>
+
+    <!-- Fields & sheets -->
+    <string name="quick_save_title">حفظ سريع</string>
+    <string name="new_item_title">عنصر جديد</string>
+    <string name="edit_item_title">تعديل العنصر</string>
+    <string name="url_or_snippet_label">رابط أو مقتطف نصي</string>
+    <string name="url_or_snippet_placeholder">الصق رابطًا أو اكتب مقتطفًا...</string>
+    <string name="cleaned_url_label">الرابط النظيف</string>
+    <string name="snippet_label">المقتطف</string>
+    <string name="title_label">العنوان</string>
+    <string name="title_placeholder">أضف عنوانًا...</string>
+    <string name="note_label">ملاحظة (اختياري)</string>
+    <string name="note_placeholder">لماذا حفظت هذا العنصر؟</string>
+    <string name="tags_label">الوسوم</string>
+    <string name="new_tag_placeholder">وسم جديد</string>
+    <string name="add_tag">إضافة وسم</string>
+
+    <!-- Feedback & dialogs -->
+    <string name="saved_toast">تم الحفظ في سهل للروابط</string>
+    <string name="updated_toast">تم تحديث العنصر</string>
+    <string name="copied_toast">تم النسخ إلى الحافظة</string>
+    <string name="archived_snackbar">تم النقل إلى الأرشيف</string>
+    <string name="unarchived_snackbar">تمت الاستعادة إلى الوارد</string>
+    <string name="deleted_snackbar">تم حذف العنصر</string>
+    <string name="cannot_open_link">لا يوجد تطبيق لفتح هذا الرابط</string>
+    <string name="empty_input_error">أدخل رابطًا أو مقتطفًا نصيًا أولًا</string>
+    <string name="delete_confirm_title">حذف العنصر؟</string>
+    <string name="delete_confirm_message">سيُحذف "%1$s" نهائيًا من سهل للروابط.</string>
+
+    <!-- Empty states -->
+    <string name="empty_inbox_title">صندوق الوارد فارغ</string>
+    <string name="empty_inbox_subtitle">شارك من يوتيوب أو كروم أو تيليغرام، أو اضغط + لحفظ الروابط والمقتطفات دون إنترنت.</string>
+    <string name="empty_archive_title">لا توجد عناصر مؤرشفة</string>
+    <string name="empty_archive_subtitle">العناصر التي تؤرشفها تبقى محفوظة هنا دون إنترنت.</string>
+    <string name="empty_search_title">لا توجد نتائج مطابقة</string>
+    <string name="empty_search_subtitle">جرّب كلمة بحث أخرى أو تبويبًا أو وسمًا مختلفًا.</string>
+</resources>
