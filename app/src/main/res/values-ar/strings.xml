@@ -92,4 +92,44 @@
     <string name="export_success_snackbar">تم تصدير %1$d عنصرًا</string>
     <string name="import_success_snackbar">تم استيراد %1$d عنصرًا (تخطي %2$d مكرر)</string>
     <string name="backup_error_snackbar">تعذّر إتمام عملية النسخ الاحتياطي</string>
+
+    <!-- Phase 4: Bulk selection -->
+    <string name="select_items">تحديد</string>
+    <string name="selected_count">تم تحديد %1$d</string>
+    <string name="select_all">تحديد الكل</string>
+    <string name="deselect_all">إلغاء التحديد</string>
+    <string name="bulk_tags">الوسوم</string>
+    <string name="bulk_tags_title">إدارة الوسوم لـ %1$d عناصر</string>
+    <string name="bulk_add_tags">إضافة وسوم</string>
+    <string name="bulk_remove_tags">إزالة وسوم</string>
+    <string name="bulk_starred_snackbar">تم تمييز %1$d عناصر بنجمة</string>
+    <string name="bulk_unstarred_snackbar">تمت إزالة النجمة من %1$d عناصر</string>
+    <string name="bulk_archived_snackbar">تمت أرشفة %1$d عناصر</string>
+    <string name="bulk_unarchived_snackbar">تمت إعادة %1$d عناصر إلى الوارد</string>
+    <string name="bulk_deleted_snackbar">تم حذف %1$d عناصر</string>
+    <string name="bulk_tags_updated_snackbar">تم تحديث الوسوم لـ %1$d عناصر</string>
+
+    <!-- Phase 4: Tag Manager -->
+    <string name="manage_tags">إدارة الوسوم</string>
+    <string name="tag_count_label">%1$d عناصر</string>
+    <string name="no_tags_yet">لا توجد وسوم بعد. أضف وسمًا أدناه أو أثناء حفظ عنصر.</string>
+    <string name="rename_tag">إعادة تسمية</string>
+    <string name="rename_tag_title">إعادة تسمية الوسم</string>
+    <string name="merge_tag">دمج</string>
+    <string name="merge_tag_title">دمج "%1$s" مع…</string>
+    <string name="delete_tag">حذف</string>
+    <string name="delete_tag_title">حذف الوسم؟</string>
+    <string name="delete_tag_message">إزالة "#%1$s" من جميع العناصر؟ ستبقى عناصرُك محفوظة دون حذف.</string>
+    <string name="tag_renamed_snackbar">تمت إعادة تسمية الوسم</string>
+    <string name="tag_merged_snackbar">تم دمج الوسمين</string>
+    <string name="tag_deleted_snackbar">تم حذف الوسم</string>
+
+    <!-- Phase 4: Clipboard & Sorting -->
+    <string name="paste_from_clipboard">لصق من الحافظة</string>
+    <string name="clipboard_empty_toast">الحافظة فارغة</string>
+    <string name="sort_label">ترتيب</string>
+    <string name="sort_newest">الأحدث</string>
+    <string name="sort_oldest">الأقدم</string>
+    <string name="sort_title">العنوان</string>
+    <string name="sort_domain">النطاق</string>
 </resources>

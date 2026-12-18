@@ -7,8 +7,10 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,9 +31,11 @@ import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Unarchive
@@ -69,7 +73,6 @@ import com.sahl.bookmarks.ui.theme.EmeraldOutline
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
-import com.sahl.bookmarks.ui.theme.GoldAccentDim
 import com.sahl.bookmarks.ui.theme.LinkAccent
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
@@ -236,11 +239,14 @@ fun TagPickerSection(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun BookmarkCard(
     entry: SavedItemWithTags,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: () -> Unit = {},
     onToggleStar: () -> Unit,
     onOpenUrl: ((String) -> Unit)?,
     onCopy: () -> Unit,
@@ -249,16 +255,25 @@ fun BookmarkCard(
 ) {
     val item = entry.item
     val accent = itemTypeColor(item.type)
-    val borderColor = if (item.isStarred) GoldAccent.copy(alpha = 0.55f) else EmeraldOutline
+    val borderColor = when {
+        isSelected -> GoldAccent
+        item.isStarred -> GoldAccent.copy(alpha = 0.55f)
+        else -> EmeraldOutline
+    }
+    val borderWidth = if (isSelected) 2.dp else 1.dp
+    val cardColor = if (isSelected) EmeraldSurfaceElevated else EmeraldSurface
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            ),
         shape = RoundedCornerShape(16.dp),
-        color = EmeraldSurface,
-        border = BorderStroke(1.dp, borderColor)
+        color = cardColor,
+        border = BorderStroke(borderWidth, borderColor)
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(
@@ -266,19 +281,38 @@ fun BookmarkCard(
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(accent.copy(alpha = 0.16f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = itemTypeIcon(item.type),
-                        contentDescription = itemTypeLabel(item.type),
-                        tint = accent,
-                        modifier = Modifier.size(22.dp)
-                    )
+                if (isSelectionMode) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isSelected) GoldAccent.copy(alpha = 0.18f) else EmeraldChip
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (isSelected) GoldAccent else TextMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accent.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = itemTypeIcon(item.type),
+                            contentDescription = itemTypeLabel(item.type),
+                            tint = accent,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -308,17 +342,19 @@ fun BookmarkCard(
                     }
                 }
 
-                IconButton(
-                    onClick = onToggleStar,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = if (item.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = stringResource(
-                            if (item.isStarred) R.string.unstar else R.string.star
-                        ),
-                        tint = if (item.isStarred) GoldAccent else TextMuted
-                    )
+                if (!isSelectionMode) {
+                    IconButton(
+                        onClick = onToggleStar,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (item.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = stringResource(
+                                if (item.isStarred) R.string.unstar else R.string.star
+                            ),
+                            tint = if (item.isStarred) GoldAccent else TextMuted
+                        )
+                    }
                 }
             }
 
@@ -356,40 +392,42 @@ fun BookmarkCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (!isSelectionMode) {
+                Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val targetUrl = item.cleanUrl ?: item.url
-                if (!targetUrl.isNullOrBlank() && onOpenUrl != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val targetUrl = item.cleanUrl ?: item.url
+                    if (!targetUrl.isNullOrBlank() && onOpenUrl != null) {
+                        CompactActionPill(
+                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                            label = stringResource(R.string.open_link),
+                            tint = GoldAccent,
+                            onClick = { onOpenUrl(targetUrl) }
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+
                     CompactActionPill(
-                        icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                        label = stringResource(R.string.open_link),
-                        tint = GoldAccent,
-                        onClick = { onOpenUrl(targetUrl) }
+                        icon = Icons.Rounded.ContentCopy,
+                        label = stringResource(R.string.copy),
+                        tint = TextSecondary,
+                        onClick = onCopy
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+
+                    CompactActionPill(
+                        icon = if (item.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                        label = stringResource(
+                            if (item.isArchived) R.string.unarchive_action else R.string.archive_action
+                        ),
+                        tint = TextSecondary,
+                        onClick = onToggleArchive
+                    )
                 }
-
-                CompactActionPill(
-                    icon = Icons.Rounded.ContentCopy,
-                    label = stringResource(R.string.copy),
-                    tint = TextSecondary,
-                    onClick = onCopy
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-
-                CompactActionPill(
-                    icon = if (item.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-                    label = stringResource(
-                        if (item.isArchived) R.string.unarchive_action else R.string.archive_action
-                    ),
-                    tint = TextSecondary,
-                    onClick = onToggleArchive
-                )
             }
         }
     }
@@ -457,4 +495,11 @@ fun copyTextToClipboard(context: Context, label: String, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     Toast.makeText(context, context.getString(R.string.copied_toast), Toast.LENGTH_SHORT).show()
+}
+
+fun readClipboardText(context: Context): String? {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    val clip = clipboard.primaryClip ?: return null
+    if (clip.itemCount <= 0) return null
+    return clip.getItemAt(0)?.coerceToText(context)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
 }

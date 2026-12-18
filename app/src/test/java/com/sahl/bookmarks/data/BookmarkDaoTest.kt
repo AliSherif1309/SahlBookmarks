@@ -280,4 +280,88 @@ class BookmarkDaoTest {
         assertEquals(2, result.skippedDuplicates)
         assertEquals(3, dao.getAllItemsWithTagsOnce().size)
     }
+
+    @Test
+    fun tagManagerCountsRenameMergeAndDeleteWorkCleanly() = runTest {
+        val id1 = dao.saveItemWithTags(
+            item = SavedItem(type = ItemType.SNIPPET, title = "One", snippetText = "1", createdAt = 1000L, updatedAt = 1000L),
+            tagNames = listOf("Dev", "Mobile")
+        )
+        val id2 = dao.saveItemWithTags(
+            item = SavedItem(type = ItemType.SNIPPET, title = "Two", snippetText = "2", createdAt = 2000L, updatedAt = 2000L),
+            tagNames = listOf("Android", "Mobile")
+        )
+
+        val initialCounts = dao.getTagsWithCountOnce().associate { it.tag.name to it.itemCount }
+        assertEquals(mapOf("Android" to 1, "Dev" to 1, "Mobile" to 2), initialCounts)
+
+        // Rename Dev -> Engineering
+        val devTag = dao.findTagByName("Dev")!!
+        assertTrue(dao.renameTag(devTag.id, "Engineering"))
+        assertNull(dao.findTagByName("Dev"))
+        assertNotNull(dao.findTagByName("Engineering"))
+        assertTrue(dao.getItemWithTags(id1)!!.tags.any { it.name == "Engineering" })
+
+        // Merge Engineering into Android
+        val engTag = dao.findTagByName("Engineering")!!
+        val androidTag = dao.findTagByName("Android")!!
+        assertTrue(dao.mergeTags(engTag.id, androidTag.id))
+        assertNull(dao.findTagByName("Engineering"))
+        assertEquals(2, dao.getTagsWithCountOnce().first { it.tag.name == "Android" }.itemCount)
+        assertTrue(dao.getItemWithTags(id1)!!.tags.any { it.name == "Android" })
+        assertTrue(dao.getItemWithTags(id2)!!.tags.any { it.name == "Android" })
+
+        // Delete Mobile tag (bookmarks stay intact)
+        val mobileTag = dao.findTagByName("Mobile")!!
+        dao.deleteTagById(mobileTag.id)
+        assertNull(dao.findTagByName("Mobile"))
+        assertEquals(2, dao.getAllItemsWithTagsOnce().size)
+    }
+
+    @Test
+    fun bulkStarArchiveTagsDeleteAndUndoRestoreWork() = runTest {
+        val repository = BookmarkRepository(
+            dao = dao,
+            backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+            titleFetcher = { _, _ -> null }
+        )
+
+        val id1 = dao.saveItemWithTags(
+            item = SavedItem(type = ItemType.SNIPPET, title = "Bulk 1", snippetText = "A", createdAt = 1000L, updatedAt = 1000L),
+            tagNames = listOf("Init")
+        )
+        val id2 = dao.saveItemWithTags(
+            item = SavedItem(type = ItemType.SNIPPET, title = "Bulk 2", snippetText = "B", createdAt = 2000L, updatedAt = 2000L),
+            tagNames = emptyList()
+        )
+        val ids = listOf(id1, id2)
+
+        // Bulk star & add tags
+        repository.bulkSetStarred(ids, true)
+        repository.bulkAddTags(ids, listOf("Urgent", "Phase4"))
+        assertTrue(dao.getItemWithTags(id1)!!.item.isStarred)
+        assertTrue(dao.getItemWithTags(id2)!!.item.isStarred)
+        assertEquals(3, dao.getItemWithTags(id1)!!.tags.size)
+        assertEquals(2, dao.getItemWithTags(id2)!!.tags.size)
+
+        // Bulk remove tag
+        val urgentTag = dao.findTagByName("Urgent")!!
+        repository.bulkRemoveTags(ids, listOf(urgentTag.id))
+        assertFalse(dao.getItemWithTags(id1)!!.tags.any { it.name == "Urgent" })
+        assertFalse(dao.getItemWithTags(id2)!!.tags.any { it.name == "Urgent" })
+
+        // Bulk archive
+        repository.bulkSetArchived(ids, true)
+        assertEquals(0, dao.searchItemsOnce(isArchived = false).size)
+        assertEquals(2, dao.searchItemsOnce(isArchived = true).size)
+
+        // Bulk delete with snapshot + Undo restore
+        val snapshot = repository.bulkDeleteItemsWithSnapshot(ids)
+        assertEquals(2, snapshot.size)
+        assertEquals(0, dao.getAllItemsWithTagsOnce().size)
+
+        repository.restoreItemsWithTags(snapshot)
+        assertEquals(2, dao.getAllItemsWithTagsOnce().size)
+        assertTrue(dao.getItemWithTags(id1)!!.tags.any { it.name == "Phase4" })
+    }
 }

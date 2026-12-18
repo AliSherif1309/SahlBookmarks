@@ -1,6 +1,7 @@
 package com.sahl.bookmarks.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -24,13 +26,26 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.Unarchive
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -58,6 +73,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -67,13 +84,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sahl.bookmarks.R
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItemWithTags
+import com.sahl.bookmarks.data.SortOrder
 import com.sahl.bookmarks.ui.components.BookmarkCard
 import com.sahl.bookmarks.ui.components.copyTextToClipboard
 import com.sahl.bookmarks.ui.components.openUrlInBrowser
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.sheets.BackupSheet
+import com.sahl.bookmarks.ui.sheets.BulkTagSheet
 import com.sahl.bookmarks.ui.sheets.ItemDetailSheet
 import com.sahl.bookmarks.ui.sheets.ManualAddSheet
+import com.sahl.bookmarks.ui.sheets.TagManagerSheet
+import com.sahl.bookmarks.ui.theme.DangerRed
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
@@ -99,10 +120,40 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val filter by viewModel.filterState.collectAsStateWithLifecycle()
     val items by viewModel.items.collectAsStateWithLifecycle()
     val allTags by viewModel.allTags.collectAsStateWithLifecycle()
+    val tagsWithCount by viewModel.tagsWithCount.collectAsStateWithLifecycle()
 
     var showManualAdd by remember { mutableStateOf(false) }
     var showBackupSheet by remember { mutableStateOf(false) }
+    var showTagManagerSheet by remember { mutableStateOf(false) }
+    var showBulkTagSheet by remember { mutableStateOf(false) }
+    var showSortMenu by remember { mutableStateOf(false) }
     var editingItemId by remember { mutableStateOf<Long?>(null) }
+
+    // Selection mode state
+    var isSelectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
+
+    val visibleIds = remember(items) { items.map { it.item.id }.toSet() }
+    val activeSelectedIds = remember(selectedIds, visibleIds) {
+        selectedIds.intersect(visibleIds)
+    }
+
+    fun exitSelectionMode() {
+        isSelectionMode = false
+        selectedIds = emptySet()
+    }
+
+    fun toggleSelect(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        if (selectedIds.isEmpty()) {
+            isSelectionMode = false
+        }
+    }
+
+    BackHandler(enabled = isSelectionMode) {
+        exitSelectionMode()
+    }
+
     val editingEntry = remember(editingItemId, items) {
         editingItemId?.let { id -> items.firstOrNull { it.item.id == id } }
     }
@@ -116,6 +167,9 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
     val titleRefreshedMsg = stringResource(R.string.title_refreshed_toast)
     val titleRefreshFailedMsg = stringResource(R.string.title_refresh_failed_toast)
     val backupErrorMsg = stringResource(R.string.backup_error_snackbar)
+    val tagRenamedMsg = stringResource(R.string.tag_renamed_snackbar)
+    val tagMergedMsg = stringResource(R.string.tag_merged_snackbar)
+    val tagDeletedMsg = stringResource(R.string.tag_deleted_snackbar)
 
     fun showMessage(msg: String) {
         scope.launch {
@@ -257,6 +311,11 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
         }
     }
 
+    val selectedEntries = remember(items, activeSelectedIds) {
+        items.filter { it.item.id in activeSelectedIds }
+    }
+    val allSelectedStarred = selectedEntries.isNotEmpty() && selectedEntries.all { it.item.isStarred }
+
     Scaffold(
         containerColor = EmeraldBackground,
         snackbarHost = {
@@ -268,6 +327,77 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                     actionColor = GoldAccent
                 )
             }
+        },
+        bottomBar = {
+            if (isSelectionMode && activeSelectedIds.isNotEmpty()) {
+                BulkSelectionBottomBar(
+                    isArchivedView = filter.isArchived,
+                    allStarred = allSelectedStarred,
+                    onToggleStar = {
+                        val ids = activeSelectedIds.toList()
+                        val targetStarred = !allSelectedStarred
+                        viewModel.bulkSetStarred(ids, targetStarred) {
+                            exitSelectionMode()
+                            val msg = context.getString(
+                                if (targetStarred) R.string.bulk_starred_snackbar else R.string.bulk_unstarred_snackbar,
+                                ids.size
+                            )
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val res = snackbarHostState.showSnackbar(
+                                    message = msg,
+                                    actionLabel = undoLabel,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.bulkSetStarred(ids, !targetStarred)
+                                }
+                            }
+                        }
+                    },
+                    onToggleArchive = {
+                        val ids = activeSelectedIds.toList()
+                        val targetArchived = !filter.isArchived
+                        viewModel.bulkSetArchived(ids, targetArchived) {
+                            exitSelectionMode()
+                            val msg = context.getString(
+                                if (targetArchived) R.string.bulk_archived_snackbar else R.string.bulk_unarchived_snackbar,
+                                ids.size
+                            )
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val res = snackbarHostState.showSnackbar(
+                                    message = msg,
+                                    actionLabel = undoLabel,
+                                    duration = SnackbarDuration.Short
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.bulkSetArchived(ids, !targetArchived)
+                                }
+                            }
+                        }
+                    },
+                    onManageTags = { showBulkTagSheet = true },
+                    onDelete = {
+                        val ids = activeSelectedIds.toList()
+                        viewModel.bulkDeleteWithUndo(ids) { snapshot ->
+                            exitSelectionMode()
+                            val msg = context.getString(R.string.bulk_deleted_snackbar, snapshot.size)
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                val res = snackbarHostState.showSnackbar(
+                                    message = msg,
+                                    actionLabel = undoLabel,
+                                    duration = SnackbarDuration.Long
+                                )
+                                if (res == SnackbarResult.ActionPerformed) {
+                                    viewModel.restoreDeletedItems(snapshot)
+                                }
+                            }
+                        }
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Column(
@@ -276,109 +406,259 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                 .padding(innerPadding)
                 .statusBarsPadding()
         ) {
-            // Top bar: Title + Inbox/Archive toggle + Backup + Add button
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = GoldAccent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                InboxArchiveToggle(
-                    isArchived = filter.isArchived,
-                    onSelect = { viewModel.setArchivedView(it) }
-                )
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = EmeraldSurface,
-                    border = BorderStroke(1.dp, EmeraldOutline),
+            if (isSelectionMode) {
+                // Contextual selection top bar
+                Row(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showBackupSheet = true }
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.ImportExport,
-                            contentDescription = stringResource(R.string.backup_and_restore),
-                            tint = GoldAccent,
-                            modifier = Modifier.size(20.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconButton(onClick = { exitSelectionMode() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.close),
+                                tint = GoldAccent
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.selected_count, activeSelectedIds.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = GoldAccent
                         )
                     }
+
+                    val allSelected = visibleIds.isNotEmpty() && activeSelectedIds.size == visibleIds.size
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = EmeraldSurface,
+                        border = BorderStroke(1.dp, EmeraldOutline),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                selectedIds = if (allSelected) emptySet() else visibleIds
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.SelectAll,
+                                contentDescription = null,
+                                tint = GoldAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (allSelected) R.string.deselect_all else R.string.select_all
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextPrimary
+                            )
+                        }
+                    }
                 }
-
-                Spacer(modifier = Modifier.width(6.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = GoldAccent,
+            } else {
+                // Normal top bar: Title + Inbox/Archive toggle + Select + Backup + Add
+                Row(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showManualAdd = true }
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.add_bookmark),
-                            tint = EmeraldBackground,
-                            modifier = Modifier.size(22.dp)
-                        )
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = GoldAccent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    InboxArchiveToggle(
+                        isArchived = filter.isArchived,
+                        onSelect = { viewModel.setArchivedView(it) }
+                    )
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    if (items.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = EmeraldSurface,
+                            border = BorderStroke(1.dp, EmeraldOutline),
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { isSelectionMode = true }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = stringResource(R.string.select_items),
+                                    tint = TextSecondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = EmeraldSurface,
+                        border = BorderStroke(1.dp, EmeraldOutline),
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showBackupSheet = true }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.ImportExport,
+                                contentDescription = stringResource(R.string.backup_and_restore),
+                                tint = GoldAccent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(6.dp))
+
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = GoldAccent,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showManualAdd = true }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.add_bookmark),
+                                tint = EmeraldBackground,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            // Instant search bar
-            OutlinedTextField(
-                value = filter.query,
-                onValueChange = { viewModel.setSearchQuery(it) },
-                placeholder = {
-                    Text(
-                        text = stringResource(R.string.search_hint),
-                        color = TextMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Rounded.Search,
-                        contentDescription = null,
-                        tint = GoldAccent
-                    )
-                },
-                trailingIcon = {
-                    if (filter.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
+            // Instant search bar + Sort menu button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = filter.query,
+                    onValueChange = { viewModel.setSearchQuery(it) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.search_hint),
+                            color = TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = GoldAccent
+                        )
+                    },
+                    trailingIcon = {
+                        if (filter.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.clear_search),
+                                    tint = TextSecondary
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    colors = sahlTextFieldColors(),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = EmeraldSurfaceElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            if (filter.sortOrder != SortOrder.NEWEST) GoldAccent else EmeraldOutline
+                        ),
+                        modifier = Modifier
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { showSortMenu = true }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.clear_search),
-                                tint = TextSecondary
+                                imageVector = Icons.AutoMirrored.Rounded.Sort,
+                                contentDescription = stringResource(R.string.sort_label),
+                                tint = GoldAccent
                             )
                         }
                     }
-                },
-                singleLine = true,
-                colors = sahlTextFieldColors(),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            )
+
+                    DropdownMenu(
+                        expanded = showSortMenu,
+                        onDismissRequest = { showSortMenu = false },
+                        modifier = Modifier.background(EmeraldSurfaceElevated)
+                    ) {
+                        val sortOptions = listOf(
+                            SortOrder.NEWEST to R.string.sort_newest,
+                            SortOrder.OLDEST to R.string.sort_oldest,
+                            SortOrder.TITLE to R.string.sort_title,
+                            SortOrder.DOMAIN to R.string.sort_domain
+                        )
+                        sortOptions.forEach { (order, labelRes) ->
+                            val selected = filter.sortOrder == order
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        color = if (selected) GoldAccent else TextPrimary
+                                    )
+                                },
+                                trailingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = GoldAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    viewModel.setSortOrder(order)
+                                    showSortMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -429,12 +709,32 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                 }
             }
 
-            // Horizontal tag filter chips
-            if (allTags.isNotEmpty()) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+            // Horizontal tag filter chips + Manage Tags button
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                item {
+                    AssistChip(
+                        onClick = { showTagManagerSheet = true },
+                        label = { Text(stringResource(R.string.manage_tags)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Label,
+                                contentDescription = null,
+                                tint = GoldAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = EmeraldSurface,
+                            labelColor = GoldAccent
+                        ),
+                        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.55f))
+                    )
+                }
+
+                if (allTags.isNotEmpty()) {
                     item {
                         val allSelected = filter.tagId == null
                         FilterChip(
@@ -477,8 +777,6 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                         )
                     }
                 }
-            } else {
-                Spacer(modifier = Modifier.height(10.dp))
             }
 
             // Items list or empty state
@@ -501,9 +799,26 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
                 ) {
                     items(items, key = { it.item.id }) { entry ->
                         val copyText = entry.item.cleanUrl ?: entry.item.url ?: entry.item.snippetText.orEmpty()
+                        val itemSelected = entry.item.id in activeSelectedIds
                         BookmarkCard(
                             entry = entry,
-                            onClick = { editingItemId = entry.item.id },
+                            isSelectionMode = isSelectionMode,
+                            isSelected = itemSelected,
+                            onClick = {
+                                if (isSelectionMode) {
+                                    toggleSelect(entry.item.id)
+                                } else {
+                                    editingItemId = entry.item.id
+                                }
+                            },
+                            onLongClick = {
+                                if (!isSelectionMode) {
+                                    isSelectionMode = true
+                                    selectedIds = setOf(entry.item.id)
+                                } else {
+                                    toggleSelect(entry.item.id)
+                                }
+                            },
                             onToggleStar = { viewModel.toggleStar(entry.item) },
                             onOpenUrl = if (entry.item.type != ItemType.SNIPPET) {
                                 { url -> openUrlInBrowser(context, url) }
@@ -557,6 +872,50 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
         )
     }
 
+    if (showTagManagerSheet) {
+        TagManagerSheet(
+            tagsWithCount = tagsWithCount,
+            onDismiss = { showTagManagerSheet = false },
+            onCreateTag = { name -> viewModel.createTag(name) },
+            onRenameTag = { id, newName ->
+                viewModel.renameTag(id, newName) { ok ->
+                    if (ok) showMessage(tagRenamedMsg)
+                }
+            },
+            onMergeTags = { sourceId, targetId ->
+                viewModel.mergeTags(sourceId, targetId) { ok ->
+                    if (ok) showMessage(tagMergedMsg)
+                }
+            },
+            onDeleteTag = { id ->
+                viewModel.deleteTag(id) {
+                    showMessage(tagDeletedMsg)
+                }
+            }
+        )
+    }
+
+    if (showBulkTagSheet && activeSelectedIds.isNotEmpty()) {
+        val ids = activeSelectedIds.toList()
+        BulkTagSheet(
+            selectedCount = ids.size,
+            availableTags = allTags,
+            onDismiss = { showBulkTagSheet = false },
+            onAddTags = { names ->
+                viewModel.bulkAddTags(ids, names) {
+                    exitSelectionMode()
+                    showMessage(context.getString(R.string.bulk_tags_updated_snackbar, ids.size))
+                }
+            },
+            onRemoveTags = { tagIds ->
+                viewModel.bulkRemoveTags(ids, tagIds) {
+                    exitSelectionMode()
+                    showMessage(context.getString(R.string.bulk_tags_updated_snackbar, ids.size))
+                }
+            }
+        )
+    }
+
     if (editingEntry != null) {
         ItemDetailSheet(
             entry = editingEntry,
@@ -596,6 +955,90 @@ fun BookmarksScreen(viewModel: BookmarksViewModel) {
 }
 
 @Composable
+private fun BulkSelectionBottomBar(
+    isArchivedView: Boolean,
+    allStarred: Boolean,
+    onToggleStar: () -> Unit,
+    onToggleArchive: () -> Unit,
+    onManageTags: () -> Unit,
+    onDelete: () -> Unit
+) {
+    Surface(
+        color = EmeraldSurface,
+        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BulkBarAction(
+                icon = if (allStarred) Icons.Rounded.StarBorder else Icons.Rounded.Star,
+                label = stringResource(if (allStarred) R.string.unstar else R.string.star),
+                tint = GoldAccent,
+                onClick = onToggleStar
+            )
+            BulkBarAction(
+                icon = if (isArchivedView) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                label = stringResource(
+                    if (isArchivedView) R.string.unarchive_action else R.string.archive_action
+                ),
+                tint = TextPrimary,
+                onClick = onToggleArchive
+            )
+            BulkBarAction(
+                icon = Icons.AutoMirrored.Rounded.Label,
+                label = stringResource(R.string.bulk_tags),
+                tint = GoldAccent,
+                onClick = onManageTags
+            )
+            BulkBarAction(
+                icon = Icons.Rounded.DeleteOutline,
+                label = stringResource(R.string.delete),
+                tint = DangerRed,
+                onClick = onDelete
+            )
+        }
+    }
+}
+
+@Composable
+private fun BulkBarAction(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun InboxArchiveToggle(
     isArchived: Boolean,
     onSelect: (Boolean) -> Unit
@@ -625,13 +1068,13 @@ private fun InboxArchiveToggle(
 @Composable
 private fun ToggleSegment(
     selected: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(9.dp),
-        color = if (selected) GoldAccent else androidx.compose.ui.graphics.Color.Transparent,
+        color = if (selected) GoldAccent else Color.Transparent,
         modifier = Modifier
             .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick)
