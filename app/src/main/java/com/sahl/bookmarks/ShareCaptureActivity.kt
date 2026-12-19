@@ -85,15 +85,13 @@ class ShareCaptureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val sharedText = intent?.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-        val sharedSubject = intent?.getStringExtra(Intent.EXTRA_SUBJECT)?.trim()
-
-        if (sharedText.isEmpty()) {
+        val extracted = extractShareIntentInput(intent)
+        if (extracted == null) {
             finishSilently()
             return
         }
 
-        val initialParsed = UrlCleaner.parseSharedInput(sharedText, sharedSubject)
+        val initialParsed = UrlCleaner.parseSharedInput(extracted.rawText, extracted.subject)
         val repository = (application as SahlBookmarksApp).repository
         val deepEmerald = AppPrefs.getAppearance(this) == AppAppearance.DEEP_EMERALD
 
@@ -141,6 +139,30 @@ class ShareCaptureActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
         }
+    }
+}
+
+internal data class ShareIntentInput(
+    val rawText: String,
+    val subject: String?
+)
+
+internal fun extractShareIntentInput(intent: Intent?): ShareIntentInput? {
+    if (intent == null) return null
+    val extraText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+    val processText = intent.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim().orEmpty()
+    val subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+
+    val primaryText = if (intent.action == Intent.ACTION_PROCESS_TEXT) {
+        processText.ifEmpty { extraText }
+    } else {
+        extraText.ifEmpty { processText }
+    }
+
+    return when {
+        primaryText.isNotEmpty() -> ShareIntentInput(rawText = primaryText, subject = subject)
+        subject != null -> ShareIntentInput(rawText = subject, subject = null)
+        else -> null
     }
 }
 

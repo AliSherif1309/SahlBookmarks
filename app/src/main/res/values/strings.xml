@@ -3,6 +3,7 @@
     <string name="app_name">Sahl Bookmarks</string>
     <string name="union_short_label">Bookmarks</string>
     <string name="share_capture_label">Save to Sahl Bookmarks</string>
+    <string name="share_save_to_bookmarks">Save to Bookmarks</string>
 
     <!-- Navigation & views -->
     <string name="inbox">Inbox</string>
