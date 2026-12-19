@@ -3,6 +3,7 @@
     <string name="app_name">سهل للروابط</string>
     <string name="union_short_label">الروابط</string>
     <string name="share_capture_label">حفظ في سهل للروابط</string>
+    <string name="share_save_to_bookmarks">حفظ في المحفوظات</string>
 
     <!-- Navigation & views -->
     <string name="inbox">الوارد</string>
