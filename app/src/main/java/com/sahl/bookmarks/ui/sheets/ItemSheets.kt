@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,8 +64,8 @@ import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.components.TypeBadge
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.theme.DangerRed
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
@@ -203,20 +204,20 @@ fun ManualAddSheet(
                         }
                     }
                 },
-                border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.7f)),
+                border = BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.7f)),
                 shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
                     imageVector = androidx.compose.material.icons.Icons.Rounded.ContentCopy,
                     contentDescription = null,
-                    tint = GoldAccent,
+                    tint = EmeraldSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.paste_from_clipboard),
-                    color = GoldAccent
+                    color = EmeraldSecondary
                 )
             }
 
@@ -231,7 +232,7 @@ fun ManualAddSheet(
                         Text(
                             text = stringResource(R.string.cleaned_url_label),
                             style = MaterialTheme.typography.labelSmall,
-                            color = GoldAccent
+                            color = EmeraldSecondary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -307,8 +308,8 @@ fun ManualAddSheet(
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldAccent,
-                    contentColor = EmeraldBackground
+                    containerColor = EmeraldSecondary,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
@@ -390,7 +391,7 @@ fun ItemDetailSheet(
                         Icon(
                             imageVector = Icons.Rounded.Share,
                             contentDescription = stringResource(R.string.share_item),
-                            tint = GoldAccent
+                            tint = TextSecondary
                         )
                     }
                     IconButton(onClick = onToggleStar) {
@@ -426,7 +427,7 @@ fun ItemDetailSheet(
                                 else R.string.cleaned_url_label
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            color = GoldAccent
+                            color = EmeraldSecondary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -448,18 +449,18 @@ fun ItemDetailSheet(
                 if (!urlToOpen.isNullOrBlank()) {
                     OutlinedButton(
                         onClick = { onOpenUrl(urlToOpen) },
-                        border = BorderStroke(1.dp, GoldAccent),
+                        border = BorderStroke(1.dp, EmeraldSecondary),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                             contentDescription = null,
-                            tint = GoldAccent,
+                            tint = EmeraldSecondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.open_link), color = GoldAccent)
+                        Text(stringResource(R.string.open_link), color = EmeraldSecondary)
                     }
                 }
 
@@ -509,7 +510,7 @@ fun ItemDetailSheet(
                         ) {
                             if (isRefreshing) {
                                 CircularProgressIndicator(
-                                    color = GoldAccent,
+                                    color = EmeraldSecondary,
                                     strokeWidth = 2.dp,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -517,7 +518,7 @@ fun ItemDetailSheet(
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = stringResource(R.string.refresh_title),
-                                    tint = GoldAccent
+                                    tint = EmeraldSecondary
                                 )
                             }
                         }
@@ -605,8 +606,8 @@ fun ItemDetailSheet(
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldAccent,
-                    contentColor = EmeraldBackground
+                    containerColor = EmeraldSecondary,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,12 +58,11 @@ import com.sahl.bookmarks.Updater
 import com.sahl.bookmarks.data.AppAppearance
 import com.sahl.bookmarks.data.AppLanguage
 import com.sahl.bookmarks.ui.components.SahlPillToggle
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
-import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
@@ -109,7 +109,7 @@ fun SettingsSheet(
                 Text(
                     text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.titleLarge,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -143,14 +143,14 @@ fun SettingsSheet(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = EmeraldChip,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = GoldAccent,
-                                selectedLabelColor = EmeraldBackground
+                                selectedContainerColor = EmeraldSecondary,
+                                selectedLabelColor = Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
                                 borderColor = EmeraldOutline,
-                                selectedBorderColor = GoldAccent
+                                selectedBorderColor = EmeraldSecondary
                             )
                         )
                     }
@@ -179,14 +179,14 @@ fun SettingsSheet(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = EmeraldChip,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = GoldAccent,
-                                selectedLabelColor = EmeraldBackground
+                                selectedContainerColor = EmeraldSecondary,
+                                selectedLabelColor = Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
                                 borderColor = EmeraldOutline,
-                                selectedBorderColor = GoldAccent
+                                selectedBorderColor = EmeraldSecondary
                             )
                         )
                     }
@@ -277,13 +277,13 @@ fun SettingsSheet(
                 OutlinedButton(
                     onClick = { appUpdates.check(manual = true) },
                     enabled = !appUpdates.isChecking,
-                    border = BorderStroke(1.dp, GoldAccent),
+                    border = BorderStroke(1.dp, EmeraldSecondary),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (appUpdates.isChecking) {
                         CircularProgressIndicator(
-                            color = GoldAccent,
+                            color = EmeraldSecondary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp)
                         )
@@ -291,7 +291,7 @@ fun SettingsSheet(
                     }
                     Text(
                         text = stringResource(R.string.update_check),
-                        color = GoldAccent
+                        color = EmeraldSecondary
                     )
                 }
                 HorizontalDivider(color = EmeraldOutline.copy(alpha = 0.5f))
@@ -355,13 +355,13 @@ fun SettingsSheet(
                         Text(
                             text = Updater.REPO,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = GoldAccent
+                            color = EmeraldSecondary
                         )
                     }
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                         contentDescription = null,
-                        tint = GoldAccent,
+                        tint = EmeraldSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -393,13 +393,13 @@ private fun SettingsCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = GoldAccent,
+                    tint = EmeraldSecondary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
             }
             content()
@@ -426,7 +426,7 @@ private fun SettingsActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = GoldAccent,
+            tint = EmeraldSecondary,
             modifier = Modifier.size(20.dp)
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -451,7 +451,7 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
         AlertDialog(
             onDismissRequest = { appUpdates.dismissOffer() },
             containerColor = EmeraldSurfaceElevated,
-            titleContentColor = GoldAccent,
+            titleContentColor = TextPrimary,
             textContentColor = TextPrimary,
             title = { Text(stringResource(R.string.update_available, offer.tag)) },
             text = {
@@ -468,8 +468,8 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
                 Button(
                     onClick = { appUpdates.startDownload(offer) },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GoldAccent,
-                        contentColor = EmeraldBackground
+                        containerColor = EmeraldSecondary,
+                        contentColor = Color.White
                     )
                 ) {
                     Text(stringResource(R.string.update_now))
@@ -484,7 +484,7 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
         AlertDialog(
             onDismissRequest = {},
             containerColor = EmeraldSurfaceElevated,
-            titleContentColor = GoldAccent,
+            titleContentColor = TextPrimary,
             textContentColor = TextPrimary,
             title = { Text(stringResource(R.string.update_now)) },
             text = {
@@ -500,13 +500,13 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
                     if (pct >= 0) {
                         LinearProgressIndicator(
                             progress = { pct / 100f },
-                            color = GoldAccent,
+                            color = EmeraldSecondary,
                             trackColor = EmeraldChip,
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
                         LinearProgressIndicator(
-                            color = GoldAccent,
+                            color = EmeraldSecondary,
                             trackColor = EmeraldChip,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -522,7 +522,7 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
         AlertDialog(
             onDismissRequest = { appUpdates.dismissFailedDialog() },
             containerColor = EmeraldSurfaceElevated,
-            titleContentColor = GoldAccent,
+            titleContentColor = TextPrimary,
             textContentColor = TextPrimary,
             title = { Text(stringResource(R.string.update_error)) },
             text = { Text(stringResource(R.string.update_open_browser), color = TextSecondary) },
@@ -535,8 +535,8 @@ fun AppUpdateDialogs(appUpdates: AppUpdates) {
                 Button(
                     onClick = { appUpdates.openReleasePage(failed) },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GoldAccent,
-                        contentColor = EmeraldBackground
+                        containerColor = EmeraldSecondary,
+                        contentColor = Color.White
                     )
                 ) {
                     Text(stringResource(R.string.update_browser))

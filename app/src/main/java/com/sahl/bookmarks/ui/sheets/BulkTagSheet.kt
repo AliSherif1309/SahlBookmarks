@@ -36,17 +36,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sahl.bookmarks.R
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.theme.DangerRed
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
-import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
 
@@ -87,7 +87,7 @@ fun BulkTagSheet(
                 Text(
                     text = stringResource(R.string.bulk_tags_title, selectedCount),
                     style = MaterialTheme.typography.titleMedium,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -114,8 +114,8 @@ fun BulkTagSheet(
                 },
                 enabled = tagsToAdd.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldAccent,
-                    contentColor = EmeraldBackground
+                    containerColor = EmeraldSecondary,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

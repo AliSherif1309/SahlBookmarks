@@ -124,6 +124,7 @@ import com.sahl.bookmarks.ui.theme.DangerRed
 import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
@@ -420,7 +421,7 @@ fun BookmarksScreen(
                         snackbarData = data,
                         containerColor = EmeraldSurfaceElevated,
                         contentColor = TextPrimary,
-                        actionColor = GoldAccent
+                        actionColor = EmeraldSecondary
                     )
                 }
             },
@@ -428,8 +429,8 @@ fun BookmarksScreen(
                 if (!isSelectionMode) {
                     FloatingActionButton(
                         onClick = { showManualAdd = true },
-                        containerColor = GoldAccent,
-                        contentColor = EmeraldBackground,
+                        containerColor = EmeraldSecondary,
+                        contentColor = Color.White,
                         shape = RoundedCornerShape(16.dp)
                     ) {
                         Icon(
@@ -517,7 +518,7 @@ fun BookmarksScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Top App Bar with #0E2A22 surface over #091E18 background
+                // Top App Bar with classic Sahl surface
                 Surface(
                     color = TopBarEmerald,
                     modifier = Modifier.fillMaxWidth()
@@ -539,13 +540,13 @@ fun BookmarksScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
                                             contentDescription = stringResource(R.string.close),
-                                            tint = GoldAccent
+                                            tint = TextPrimary
                                         )
                                     }
                                     Text(
                                         text = stringResource(R.string.selected_count, activeSelectedIds.size),
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = GoldAccent
+                                        color = TextPrimary
                                     )
                                 }
 
@@ -568,7 +569,7 @@ fun BookmarksScreen(
                                         Icon(
                                             imageVector = Icons.Rounded.SelectAll,
                                             contentDescription = null,
-                                            tint = GoldAccent,
+                                            tint = EmeraldSecondary,
                                             modifier = Modifier.size(16.dp)
                                         )
                                         Text(
@@ -603,7 +604,7 @@ fun BookmarksScreen(
                                 Text(
                                     text = stringResource(R.string.topbar_title),
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = GoldAccent,
+                                    color = TextPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
@@ -627,7 +628,7 @@ fun BookmarksScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Settings,
                                         contentDescription = stringResource(R.string.settings_title),
-                                        tint = GoldAccent
+                                        tint = TextSecondary
                                     )
                                 }
                             }
@@ -666,7 +667,7 @@ fun BookmarksScreen(
                             Icon(
                                 imageVector = Icons.Rounded.Search,
                                 contentDescription = null,
-                                tint = GoldAccent
+                                tint = TextSecondary
                             )
                         },
                         trailingIcon = {
@@ -692,7 +693,7 @@ fun BookmarksScreen(
                             color = EmeraldSurfaceElevated,
                             border = BorderStroke(
                                 1.dp,
-                                if (hasActiveFilterOrSort) GoldAccent else EmeraldOutline
+                                if (hasActiveFilterOrSort) EmeraldSecondary else EmeraldOutline
                             ),
                             modifier = Modifier
                                 .size(54.dp)
@@ -703,7 +704,7 @@ fun BookmarksScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Tune,
                                     contentDescription = stringResource(R.string.filter_and_sort),
-                                    tint = GoldAccent
+                                    tint = if (hasActiveFilterOrSort) EmeraldSecondary else TextSecondary
                                 )
                             }
                         }
@@ -735,7 +736,7 @@ fun BookmarksScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // 3) Underline category tabs (All / YouTube / Links / Snippets) with single #E5BC54 bottom indicator
+                // 3) Underline category tabs (All / YouTube / Links / Snippets) with emerald bottom indicator
                 val tabs = listOf(
                     null to stringResource(R.string.filter_all),
                     ItemType.YOUTUBE to stringResource(R.string.filter_youtube),
@@ -747,11 +748,11 @@ fun BookmarksScreen(
                 TabRow(
                     selectedTabIndex = selectedTabIndex,
                     containerColor = MaterialTheme.colorScheme.background,
-                    contentColor = GoldAccent,
+                    contentColor = EmeraldSecondary,
                     indicator = { tabPositions ->
                         TabRowDefaults.SecondaryIndicator(
                             modifier = Modifier.tabIndicatorOffset(tabPositions[selectedTabIndex]),
-                            color = GoldAccent,
+                            color = EmeraldSecondary,
                             height = 2.5.dp
                         )
                     },
@@ -773,7 +774,7 @@ fun BookmarksScreen(
                                 Text(
                                     text = label,
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) GoldAccent else TextSecondary,
+                                    color = if (selected) EmeraldSecondary else TextSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -797,14 +798,14 @@ fun BookmarksScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = EmeraldChip,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = GoldAccent,
-                                selectedLabelColor = EmeraldBackground
+                                selectedContainerColor = EmeraldSecondary,
+                                selectedLabelColor = Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = allSelected,
                                 borderColor = EmeraldOutline,
-                                selectedBorderColor = GoldAccent
+                                selectedBorderColor = EmeraldSecondary
                             )
                         )
                     }
@@ -818,14 +819,14 @@ fun BookmarksScreen(
                             colors = FilterChipDefaults.filterChipColors(
                                 containerColor = EmeraldChip,
                                 labelColor = TextSecondary,
-                                selectedContainerColor = GoldAccent,
-                                selectedLabelColor = EmeraldBackground
+                                selectedContainerColor = EmeraldSecondary,
+                                selectedLabelColor = Color.White
                             ),
                             border = FilterChipDefaults.filterChipBorder(
                                 enabled = true,
                                 selected = selected,
                                 borderColor = EmeraldOutline,
-                                selectedBorderColor = GoldAccent
+                                selectedBorderColor = EmeraldSecondary
                             )
                         )
                     }
@@ -1098,7 +1099,7 @@ private fun SahlBookmarksDrawerContent(
                     Text(
                         text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
-                        color = GoldAccent,
+                        color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1215,7 +1216,7 @@ private fun SahlBookmarksDrawerContent(
             DrawerNavRow(
                 icon = Icons.Rounded.SystemUpdate,
                 label = stringResource(R.string.update_check),
-                iconTint = GoldAccent,
+                iconTint = EmeraldSecondary,
                 selected = false,
                 onClick = onCheckUpdates
             )
@@ -1232,10 +1233,10 @@ private fun DrawerNavRow(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val bg = if (selected) EmeraldSurfaceElevated else Color.Transparent
-    val border = if (selected) BorderStroke(1.dp, GoldAccent.copy(alpha = 0.45f)) else null
-    val resolvedIconTint = if (selected) GoldAccent else iconTint
-    val resolvedTextColor = if (selected) GoldAccent else TextPrimary
+    val bg = if (selected) EmeraldChip else Color.Transparent
+    val border = if (selected) BorderStroke(1.dp, EmeraldSecondary.copy(alpha = 0.45f)) else null
+    val resolvedIconTint = if (selected) EmeraldSecondary else iconTint
+    val resolvedTextColor = if (selected) EmeraldSecondary else TextPrimary
 
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -1272,12 +1273,12 @@ private fun DrawerNavRow(
             if (count != null) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (selected) GoldAccent.copy(alpha = 0.18f) else EmeraldChip
+                    color = if (selected) EmeraldSecondary.copy(alpha = 0.18f) else EmeraldChip
                 ) {
                     Text(
                         text = count.toString(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) GoldAccent else TextSecondary,
+                        color = if (selected) EmeraldSecondary else TextSecondary,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -1291,7 +1292,7 @@ private fun DashedManageTagsChip(
     label: String,
     onClick: () -> Unit
 ) {
-    val strokeColor = GoldAccent.copy(alpha = 0.65f)
+    val strokeColor = EmeraldSecondary.copy(alpha = 0.65f)
     Box(
         modifier = Modifier
             .height(32.dp)
@@ -1318,13 +1319,13 @@ private fun DashedManageTagsChip(
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = null,
-                tint = GoldAccent,
+                tint = EmeraldSecondary,
                 modifier = Modifier.size(15.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                color = GoldAccent
+                color = EmeraldSecondary
             )
         }
     }
@@ -1341,7 +1342,7 @@ private fun BulkSelectionBottomBar(
 ) {
     Surface(
         color = TopBarEmerald,
-        border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.45f)),
+        border = BorderStroke(1.dp, EmeraldOutline),
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1370,7 +1371,7 @@ private fun BulkSelectionBottomBar(
             BulkBarAction(
                 icon = Icons.AutoMirrored.Rounded.Label,
                 label = stringResource(R.string.bulk_tags),
-                tint = GoldAccent,
+                tint = EmeraldSecondary,
                 onClick = onManageTags
             )
             BulkBarAction(
@@ -1460,7 +1461,7 @@ private fun ToggleSegment(
 ) {
     Surface(
         shape = RoundedCornerShape(11.dp),
-        color = if (selected) GoldAccent else Color.Transparent,
+        color = if (selected) EmeraldSecondary else Color.Transparent,
         modifier = modifier
             .clip(RoundedCornerShape(11.dp))
             .clickable(onClick = onClick)
@@ -1475,24 +1476,24 @@ private fun ToggleSegment(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) EmeraldBackground else TextSecondary,
+                tint = if (selected) Color.White else TextSecondary,
                 modifier = Modifier.size(16.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = if (selected) EmeraldBackground else TextSecondary,
+                color = if (selected) Color.White else TextSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Surface(
                 shape = CircleShape,
-                color = if (selected) EmeraldBackground.copy(alpha = 0.16f) else EmeraldChip
+                color = if (selected) Color.White.copy(alpha = 0.2f) else EmeraldChip
             ) {
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (selected) EmeraldBackground else TextSecondary,
+                    color = if (selected) Color.White else TextSecondary,
                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                 )
             }
@@ -1524,7 +1525,7 @@ private fun EmptyBookmarksState(
         Icon(
             imageVector = Icons.Rounded.BookmarkBorder,
             contentDescription = null,
-            tint = GoldAccent.copy(alpha = 0.65f),
+            tint = EmeraldSecondary.copy(alpha = 0.7f),
             modifier = Modifier.size(56.dp)
         )
         Spacer(modifier = Modifier.height(14.dp))

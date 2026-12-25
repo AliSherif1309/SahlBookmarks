@@ -30,14 +30,14 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sahl.bookmarks.R
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
-import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
 
@@ -74,7 +74,7 @@ fun BackupSheet(
                 Text(
                     text = stringResource(R.string.backup_and_restore),
                     style = MaterialTheme.typography.titleLarge,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -117,8 +117,8 @@ fun BackupSheet(
                                 onExportJson()
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = GoldAccent,
-                                contentColor = EmeraldBackground
+                                containerColor = EmeraldSecondary,
+                                contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
@@ -137,18 +137,18 @@ fun BackupSheet(
                                 onDismiss()
                                 onImportJson()
                             },
-                            border = BorderStroke(1.dp, GoldAccent),
+                            border = BorderStroke(1.dp, EmeraldSecondary),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.FileDownload,
                                 contentDescription = null,
-                                tint = GoldAccent,
+                                tint = EmeraldSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.import_json), color = GoldAccent)
+                            Text(stringResource(R.string.import_json), color = EmeraldSecondary)
                         }
                     }
                 }

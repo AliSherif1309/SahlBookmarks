@@ -14,8 +14,8 @@ android {
         applicationId = "com.sahl.bookmarks"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "5").toInt()
-        versionName = System.getenv("VERSION_NAME") ?: "0.5.1"
+        versionCode = (System.getenv("VERSION_CODE") ?: "6").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.5.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

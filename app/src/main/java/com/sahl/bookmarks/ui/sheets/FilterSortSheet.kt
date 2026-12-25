@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sahl.bookmarks.R
@@ -43,9 +44,9 @@ import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SortOrder
 import com.sahl.bookmarks.ui.FilterState
 import com.sahl.bookmarks.ui.components.SahlPillToggle
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
@@ -90,7 +91,7 @@ fun FilterSortSheet(
                 Text(
                     text = stringResource(R.string.filter_and_sort),
                     style = MaterialTheme.typography.titleLarge,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -115,7 +116,7 @@ fun FilterSortSheet(
                     Text(
                         text = stringResource(R.string.sort_label),
                         style = MaterialTheme.typography.titleSmall,
-                        color = GoldAccent
+                        color = TextPrimary
                     )
                     val sortOptions = listOf(
                         SortOrder.NEWEST to R.string.sort_newest,
@@ -137,7 +138,7 @@ fun FilterSortSheet(
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
                                             contentDescription = null,
-                                            tint = EmeraldBackground,
+                                            tint = Color.White,
                                             modifier = Modifier.size(15.dp)
                                         )
                                     }
@@ -146,14 +147,14 @@ fun FilterSortSheet(
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = EmeraldChip,
                                     labelColor = TextSecondary,
-                                    selectedContainerColor = GoldAccent,
-                                    selectedLabelColor = EmeraldBackground
+                                    selectedContainerColor = EmeraldSecondary,
+                                    selectedLabelColor = Color.White
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
                                     borderColor = EmeraldOutline,
-                                    selectedBorderColor = GoldAccent
+                                    selectedBorderColor = EmeraldSecondary
                                 )
                             )
                         }
@@ -175,7 +176,7 @@ fun FilterSortSheet(
                     Text(
                         text = stringResource(R.string.filter_category_label),
                         style = MaterialTheme.typography.titleSmall,
-                        color = GoldAccent
+                        color = TextPrimary
                     )
                     val typeOptions = listOf(
                         null to R.string.filter_all,
@@ -196,14 +197,14 @@ fun FilterSortSheet(
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = EmeraldChip,
                                     labelColor = TextSecondary,
-                                    selectedContainerColor = GoldAccent,
-                                    selectedLabelColor = EmeraldBackground
+                                    selectedContainerColor = EmeraldSecondary,
+                                    selectedLabelColor = Color.White
                                 ),
                                 border = FilterChipDefaults.filterChipBorder(
                                     enabled = true,
                                     selected = selected,
                                     borderColor = EmeraldOutline,
-                                    selectedBorderColor = GoldAccent
+                                    selectedBorderColor = EmeraldSecondary
                                 )
                             )
                         }
@@ -266,8 +267,8 @@ fun FilterSortSheet(
                 Button(
                     onClick = onDismiss,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GoldAccent,
-                        contentColor = EmeraldBackground
+                        containerColor = EmeraldSecondary,
+                        contentColor = Color.White
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
