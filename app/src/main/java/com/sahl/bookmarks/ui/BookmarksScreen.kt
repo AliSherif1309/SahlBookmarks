@@ -146,6 +146,9 @@ fun BookmarksScreen(
     appUpdates: AppUpdates,
     currentLanguage: AppLanguage,
     currentAppearance: AppAppearance,
+    gentleRemembranceEnabled: Boolean = true,
+    adhanGentleRemembranceEnabled: Boolean = true,
+    onToggleGentleRemembrance: (Boolean) -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectAppearance: (AppAppearance) -> Unit,
     onOpenRepo: () -> Unit
@@ -844,6 +847,7 @@ fun BookmarksScreen(
                     EmptyBookmarksState(
                         isArchived = filter.isArchived,
                         hasActiveFilter = hasActiveFilter,
+                        showGentleRemembrance = gentleRemembranceEnabled && adhanGentleRemembranceEnabled,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(horizontal = 32.dp)
@@ -933,7 +937,10 @@ fun BookmarksScreen(
         SettingsSheet(
             currentLanguage = currentLanguage,
             currentAppearance = currentAppearance,
+            gentleRemembranceEnabled = gentleRemembranceEnabled,
+            adhanGentleRemembranceEnabled = adhanGentleRemembranceEnabled,
             appUpdates = appUpdates,
+            onToggleGentleRemembrance = onToggleGentleRemembrance,
             onSelectLanguage = onSelectLanguage,
             onSelectAppearance = onSelectAppearance,
             onOpenBackup = { showBackupSheet = true },
@@ -1497,6 +1504,7 @@ private fun ToggleSegment(
 private fun EmptyBookmarksState(
     isArchived: Boolean,
     hasActiveFilter: Boolean,
+    showGentleRemembrance: Boolean,
     modifier: Modifier = Modifier
 ) {
     val (title, subtitle) = when {
@@ -1533,5 +1541,21 @@ private fun EmptyBookmarksState(
             color = TextSecondary,
             textAlign = TextAlign.Center
         )
+        if (showGentleRemembrance) {
+            Spacer(modifier = Modifier.height(22.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldSurfaceElevated.copy(alpha = 0.6f),
+                border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.2f))
+            ) {
+                Text(
+                    text = stringResource(R.string.gentle_remembrance_dua),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = GoldAccent.copy(alpha = 0.88f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
+                )
+            }
+        }
     }
 }

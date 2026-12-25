@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Info
@@ -71,7 +72,10 @@ import com.sahl.bookmarks.ui.theme.TextSecondary
 fun SettingsSheet(
     currentLanguage: AppLanguage,
     currentAppearance: AppAppearance,
+    gentleRemembranceEnabled: Boolean = true,
+    adhanGentleRemembranceEnabled: Boolean = true,
     appUpdates: AppUpdates,
+    onToggleGentleRemembrance: (Boolean) -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectAppearance: (AppAppearance) -> Unit,
     onOpenBackup: () -> Unit,
@@ -186,6 +190,45 @@ fun SettingsSheet(
                             )
                         )
                     }
+                }
+            }
+
+            // Gentle Remembrance (Sahl Union)
+            SettingsCard(
+                icon = Icons.Rounded.AutoAwesome,
+                title = stringResource(R.string.gentle_remembrance_title)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gentle_remembrance_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = stringResource(
+                                when {
+                                    !gentleRemembranceEnabled -> R.string.gentle_remembrance_off_subtitle
+                                    !adhanGentleRemembranceEnabled -> R.string.gentle_remembrance_paused_by_adhan
+                                    else -> R.string.gentle_remembrance_on_subtitle
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    SahlPillToggle(
+                        checked = gentleRemembranceEnabled,
+                        onCheckedChange = onToggleGentleRemembrance
+                    )
                 }
             }
 

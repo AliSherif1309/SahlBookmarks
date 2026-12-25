@@ -45,6 +45,22 @@ class BookmarkRepository(
         return dao.findTagByName(name.trim()) ?: Tag(id = id, name = name.trim())
     }
 
+    suspend fun seedStarterCategoryIfNeeded(
+        tagName: String,
+        alreadySeeded: Boolean,
+        markSeeded: () -> Unit
+    ): Boolean {
+        if (alreadySeeded) return false
+        val cleaned = tagName.trim()
+        if (cleaned.isEmpty()) return false
+        val existing = dao.findTagByName(cleaned)
+        if (existing == null) {
+            dao.getOrCreateTagId(cleaned)
+        }
+        markSeeded()
+        return true
+    }
+
     suspend fun renameTag(tagId: Long, newName: String): Boolean =
         dao.renameTag(tagId, newName)
 
