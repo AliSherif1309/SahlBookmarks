@@ -54,9 +54,9 @@ class MainActivity : ComponentActivity() {
         val initialLanguage = AppPrefs.getLanguage(this)
         val initialGentleRemembrance = AppPrefs.isGentleRemembranceEnabled(this)
         val barColor = if (initialAppearance == AppAppearance.DEEP_EMERALD) {
-            0xFF05120E.toInt()
+            0xFF0A0F0E.toInt()
         } else {
-            0xFF091E18.toInt()
+            0xFF0F1715.toInt()
         }
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(barColor),
