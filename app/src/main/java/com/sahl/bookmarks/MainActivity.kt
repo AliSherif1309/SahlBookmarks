@@ -11,11 +11,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.sahl.bookmarks.data.AppAppearance
 import com.sahl.bookmarks.data.AppPrefs
 import com.sahl.bookmarks.ui.BookmarksScreen
 import com.sahl.bookmarks.ui.BookmarksViewModel
 import com.sahl.bookmarks.ui.theme.SahlBookmarksTheme
+import com.sahl.bookmarks.util.SahlPrayerState
+import com.sahl.bookmarks.util.SahlPrayerStateClient
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -24,6 +28,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private lateinit var appUpdates: AppUpdates
+    private val prayerState = mutableStateOf(SahlPrayerState())
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppPrefs.wrapContext(newBase))
@@ -34,8 +39,20 @@ class MainActivity : ComponentActivity() {
         appUpdates = AppUpdates(this)
         Updater.clean(this)
 
+        val app = application as SahlBookmarksApp
+        val starterCategoryName = getString(R.string.starter_category_benefits)
+        app.applicationScope.launch {
+            app.repository.seedStarterCategoryIfNeeded(
+                tagName = starterCategoryName,
+                alreadySeeded = AppPrefs.isStarterTagSeeded(app),
+                markSeeded = { AppPrefs.setStarterTagSeeded(app, true) }
+            )
+        }
+        refreshPrayerState()
+
         val initialAppearance = AppPrefs.getAppearance(this)
         val initialLanguage = AppPrefs.getLanguage(this)
+        val initialGentleRemembrance = AppPrefs.isGentleRemembranceEnabled(this)
         val barColor = if (initialAppearance == AppAppearance.DEEP_EMERALD) {
             0xFF05120E.toInt()
         } else {
@@ -48,12 +65,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var appearance by remember { mutableStateOf(initialAppearance) }
+            var gentleRemembranceEnabled by remember { mutableStateOf(initialGentleRemembrance) }
+            val currentPrayerState by prayerState
             SahlBookmarksTheme(deepEmerald = appearance == AppAppearance.DEEP_EMERALD) {
                 BookmarksScreen(
                     viewModel = viewModel,
                     appUpdates = appUpdates,
                     currentLanguage = initialLanguage,
                     currentAppearance = appearance,
+                    gentleRemembranceEnabled = gentleRemembranceEnabled,
+                    adhanGentleRemembranceEnabled = currentPrayerState.gentleRemembranceEnabled,
+                    onToggleGentleRemembrance = { enabled ->
+                        AppPrefs.setGentleRemembranceEnabled(this, enabled)
+                        gentleRemembranceEnabled = enabled
+                    },
                     onSelectLanguage = { lang ->
                         AppPrefs.setLanguage(this, lang)
                         recreate()
@@ -73,6 +98,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         appUpdates.onResume()
+        refreshPrayerState()
+    }
+
+    private fun refreshPrayerState() {
+        lifecycleScope.launch {
+            prayerState.value = SahlPrayerStateClient.read(this@MainActivity)
+        }
     }
 
     override fun onPause() {

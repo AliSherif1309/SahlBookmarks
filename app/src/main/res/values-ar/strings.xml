@@ -186,4 +186,12 @@
     <string name="drawer_section_tools">الأدوات</string>
     <string name="drawer_subtitle">مرجعيات دون إنترنت</string>
     <string name="done">تم</string>
+
+    <!-- Gentle Remembrance & Sahl Union -->
+    <string name="starter_category_benefits">فوائد ودروس</string>
+    <string name="gentle_remembrance_title">التذكير اللطيف</string>
+    <string name="gentle_remembrance_on_subtitle">تذكير هادئ في الشاشات الفارغة عند السماح في سهل أذان</string>
+    <string name="gentle_remembrance_off_subtitle">مخفي في سهل للروابط</string>
+    <string name="gentle_remembrance_paused_by_adhan">متوقف من إعدادات سهل أذان</string>
+    <string name="gentle_remembrance_dua">اللهم انفعني بما علمتني وعلمني ما ينفعني</string>
 </resources>

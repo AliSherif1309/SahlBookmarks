@@ -29,6 +29,8 @@ object AppPrefs {
     private const val PREFS_NAME = "sahl_bookmarks_prefs"
     private const val KEY_LANGUAGE = "language"
     private const val KEY_APPEARANCE = "appearance"
+    private const val KEY_GENTLE_REMEMBRANCE = "gentle_remembrance_enabled"
+    private const val KEY_STARTER_TAG_SEEDED = "starter_benefits_tag_seeded"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -45,6 +47,20 @@ object AppPrefs {
 
     fun setAppearance(context: Context, appearance: AppAppearance) {
         prefs(context).edit().putString(KEY_APPEARANCE, appearance.code).apply()
+    }
+
+    fun isGentleRemembranceEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_GENTLE_REMEMBRANCE, true)
+
+    fun setGentleRemembranceEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_GENTLE_REMEMBRANCE, enabled).apply()
+    }
+
+    fun isStarterTagSeeded(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_STARTER_TAG_SEEDED, false)
+
+    fun setStarterTagSeeded(context: Context, seeded: Boolean) {
+        prefs(context).edit().putBoolean(KEY_STARTER_TAG_SEEDED, seeded).apply()
     }
 
     fun wrapContext(base: Context): Context {

@@ -186,4 +186,12 @@
     <string name="drawer_section_tools">Tools</string>
     <string name="drawer_subtitle">Offline-first bookmarks</string>
     <string name="done">Done</string>
+
+    <!-- Gentle Remembrance & Sahl Union -->
+    <string name="starter_category_benefits">Benefits &amp; Lessons</string>
+    <string name="gentle_remembrance_title">Gentle Remembrance</string>
+    <string name="gentle_remembrance_on_subtitle">Calm remembrance in empty views when Sahl Adhan allows it</string>
+    <string name="gentle_remembrance_off_subtitle">Hidden in Sahl Bookmarks</string>
+    <string name="gentle_remembrance_paused_by_adhan">Paused from Sahl Adhan settings</string>
+    <string name="gentle_remembrance_dua">O Allah, benefit me with what You have taught me, and teach me what will benefit me</string>
 </resources>
