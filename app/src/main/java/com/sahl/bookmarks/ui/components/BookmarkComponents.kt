@@ -73,13 +73,13 @@ import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.ui.theme.CardEmerald
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
-import com.sahl.bookmarks.ui.theme.EmeraldSurface
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.LinkAccent
+import com.sahl.bookmarks.ui.theme.OffSwitchTrack
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
@@ -189,14 +189,14 @@ fun TagPickerSection(
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = EmeraldChip,
                             labelColor = TextSecondary,
-                            selectedContainerColor = GoldAccent,
-                            selectedLabelColor = EmeraldBackground
+                            selectedContainerColor = EmeraldSecondary,
+                            selectedLabelColor = Color.White
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = isSelected,
                             borderColor = EmeraldOutline,
-                            selectedBorderColor = GoldAccent
+                            selectedBorderColor = EmeraldSecondary
                         )
                     )
                 }
@@ -227,7 +227,7 @@ fun TagPickerSection(
             )
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (newTagText.isNotBlank()) GoldAccent else EmeraldChip,
+                color = if (newTagText.isNotBlank()) EmeraldSecondary else EmeraldChip,
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
@@ -237,7 +237,7 @@ fun TagPickerSection(
                     Icon(
                         imageVector = Icons.Rounded.Add,
                         contentDescription = stringResource(R.string.add_tag),
-                        tint = if (newTagText.isNotBlank()) EmeraldBackground else TextMuted
+                        tint = if (newTagText.isNotBlank()) Color.White else TextMuted
                     )
                 }
             }
@@ -262,7 +262,7 @@ fun BookmarkCard(
     val item = entry.item
     val accent = itemTypeColor(item.type)
     val borderColor = when {
-        isSelected -> GoldAccent
+        isSelected -> EmeraldSecondary
         item.isStarred -> GoldAccent.copy(alpha = 0.55f)
         else -> EmeraldOutline.copy(alpha = 0.72f)
     }
@@ -293,14 +293,14 @@ fun BookmarkCard(
                             .size(38.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (isSelected) GoldAccent.copy(alpha = 0.18f) else EmeraldChip
+                                if (isSelected) EmeraldSecondary.copy(alpha = 0.2f) else EmeraldChip
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                             contentDescription = null,
-                            tint = if (isSelected) GoldAccent else TextMuted,
+                            tint = if (isSelected) EmeraldSecondary else TextMuted,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -390,7 +390,7 @@ fun BookmarkCard(
                             Text(
                                 text = "#${tag.name}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = GoldAccent,
+                                color = EmeraldSecondary,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
@@ -446,7 +446,7 @@ private fun PrimaryActionPill(
 ) {
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = GoldAccent,
+        color = EmeraldSecondary,
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -459,13 +459,13 @@ private fun PrimaryActionPill(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = EmeraldBackground,
+                tint = Color.White,
                 modifier = Modifier.size(15.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = EmeraldBackground
+                color = Color.White
             )
         }
     }
@@ -513,19 +513,15 @@ fun SahlPillToggle(
     modifier: Modifier = Modifier
 ) {
     val trackColor by animateColorAsState(
-        targetValue = if (checked) GoldAccent else EmeraldChip,
+        targetValue = if (checked) EmeraldSecondary else OffSwitchTrack,
         label = "sahl_toggle_track"
     )
-    val thumbColor by animateColorAsState(
-        targetValue = if (checked) EmeraldBackground else TextSecondary,
-        label = "sahl_toggle_thumb"
-    )
     val borderColor by animateColorAsState(
-        targetValue = if (checked) GoldAccent else EmeraldOutline,
+        targetValue = if (checked) GoldAccent else Color.Transparent,
         label = "sahl_toggle_border"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 22.dp else 2.dp,
+        targetValue = if (checked) 22.dp else 3.dp,
         label = "sahl_toggle_offset"
     )
 
@@ -535,7 +531,7 @@ fun SahlPillToggle(
             .height(28.dp)
             .clip(CircleShape)
             .background(trackColor)
-            .border(1.dp, borderColor, CircleShape)
+            .border(1.5.dp, borderColor, CircleShape)
             .clickable { onCheckedChange(!checked) },
         contentAlignment = Alignment.CenterStart
     ) {
@@ -544,18 +540,18 @@ fun SahlPillToggle(
                 .offset(x = thumbOffset)
                 .size(22.dp)
                 .clip(CircleShape)
-                .background(thumbColor)
+                .background(Color.White)
         )
     }
 }
 
 @Composable
 fun sahlTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = GoldAccent,
+    focusedBorderColor = EmeraldSecondary,
     unfocusedBorderColor = EmeraldOutline,
-    focusedLabelColor = GoldAccent,
+    focusedLabelColor = EmeraldSecondary,
     unfocusedLabelColor = TextSecondary,
-    cursorColor = GoldAccent,
+    cursorColor = EmeraldSecondary,
     focusedTextColor = TextPrimary,
     unfocusedTextColor = TextPrimary,
     focusedContainerColor = EmeraldSurfaceElevated,

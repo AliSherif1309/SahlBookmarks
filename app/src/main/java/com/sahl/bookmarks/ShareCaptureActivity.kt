@@ -46,6 +46,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,11 +64,10 @@ import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.sheets.DuplicateWarningBanner
 import com.sahl.bookmarks.ui.sheets.addTagName
 import com.sahl.bookmarks.ui.sheets.toggleTagName
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
-import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.SahlBookmarksTheme
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
@@ -219,7 +219,7 @@ private fun ShareCaptureSheet(
                     Text(
                         text = stringResource(R.string.quick_save_title),
                         style = MaterialTheme.typography.titleLarge,
-                        color = GoldAccent
+                        color = TextPrimary
                     )
                     TypeBadge(type = parsed.type)
                 }
@@ -246,7 +246,7 @@ private fun ShareCaptureSheet(
                                 else R.string.cleaned_url_label
                             ),
                             style = MaterialTheme.typography.labelSmall,
-                            color = GoldAccent
+                            color = EmeraldSecondary
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
@@ -288,13 +288,13 @@ private fun ShareCaptureSheet(
                 Icon(
                     imageVector = Icons.Rounded.ContentPaste,
                     contentDescription = null,
-                    tint = GoldAccent,
+                    tint = EmeraldSecondary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.paste_from_clipboard),
-                    color = GoldAccent
+                    color = EmeraldSecondary
                 )
             }
 
@@ -344,8 +344,8 @@ private fun ShareCaptureSheet(
                 },
                 enabled = !isSaving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoldAccent,
-                    contentColor = EmeraldBackground
+                    containerColor = EmeraldSecondary,
+                    contentColor = Color.White
                 ),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier

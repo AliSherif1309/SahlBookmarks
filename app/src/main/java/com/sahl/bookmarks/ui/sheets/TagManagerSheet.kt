@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,12 +54,11 @@ import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.data.TagWithCount
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.theme.DangerRed
-import com.sahl.bookmarks.ui.theme.EmeraldBackground
 import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
+import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
-import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
@@ -111,7 +111,7 @@ fun TagManagerSheet(
                 Text(
                     text = stringResource(R.string.manage_tags),
                     style = MaterialTheme.typography.titleLarge,
-                    color = GoldAccent
+                    color = TextPrimary
                 )
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -146,7 +146,7 @@ fun TagManagerSheet(
                 )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = if (newTagName.isNotBlank()) GoldAccent else EmeraldChip,
+                    color = if (newTagName.isNotBlank()) EmeraldSecondary else EmeraldChip,
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
@@ -156,7 +156,7 @@ fun TagManagerSheet(
                         Icon(
                             imageVector = Icons.Rounded.Add,
                             contentDescription = stringResource(R.string.add_tag),
-                            tint = if (newTagName.isNotBlank()) EmeraldBackground else TextMuted
+                            tint = if (newTagName.isNotBlank()) Color.White else TextMuted
                         )
                     }
                 }
@@ -194,7 +194,7 @@ fun TagManagerSheet(
                                     Text(
                                         text = "#${entry.tag.name}",
                                         style = MaterialTheme.typography.titleSmall,
-                                        color = GoldAccent,
+                                        color = EmeraldSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -225,7 +225,7 @@ fun TagManagerSheet(
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.CallMerge,
                                                 contentDescription = stringResource(R.string.merge_tag),
-                                                tint = GoldAccent,
+                                                tint = EmeraldSecondary,
                                                 modifier = Modifier.size(19.dp)
                                             )
                                         }
@@ -275,7 +275,7 @@ fun TagManagerSheet(
                         renamingTag = null
                     }
                 ) {
-                    Text(stringResource(R.string.save), color = GoldAccent)
+                    Text(stringResource(R.string.save), color = EmeraldSecondary)
                 }
             },
             dismissButton = {
@@ -322,7 +322,7 @@ fun TagManagerSheet(
                                 Text(
                                     text = "#${target.tag.name}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = GoldAccent
+                                    color = EmeraldSecondary
                                 )
                                 Text(
                                     text = stringResource(R.string.tag_count_label, target.itemCount),
