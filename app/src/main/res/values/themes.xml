@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.SahlBookmarks" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#091E18</item>
-        <item name="android:statusBarColor">#091E18</item>
-        <item name="android:navigationBarColor">#091E18</item>
-        <item name="android:colorPrimary">#E5BC54</item>
-        <item name="android:colorAccent">#E5BC54</item>
+        <item name="android:windowBackground">#0F1715</item>
+        <item name="android:statusBarColor">#0F1715</item>
+        <item name="android:navigationBarColor">#0F1715</item>
+        <item name="android:colorPrimary">#1E8A70</item>
+        <item name="android:colorAccent">#E2C25B</item>
     </style>
 
     <style name="Theme.SahlBookmarks.Transparent" parent="android:Theme.Material.NoActionBar">

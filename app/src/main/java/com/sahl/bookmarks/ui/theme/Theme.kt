@@ -9,33 +9,33 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val EmeraldBackground = Color(0xFF091E18)
-val DeepEmeraldBackground = Color(0xFF05120E)
-val TopBarEmerald = Color(0xFF0E2A22)
-val CardEmerald = Color(0xFF112C24)
-val EmeraldSurface = Color(0xFF102B23)
-val EmeraldSurfaceElevated = Color(0xFF15362C)
-val EmeraldChip = Color(0xFF1B4236)
-val EmeraldOutline = Color(0xFF285446)
-val GoldAccent = Color(0xFFE5BC54)
-val GoldAccentDim = Color(0x33E5BC54)
-val EmeraldSecondary = Color(0xFF39B890)
-val TextPrimary = Color(0xFFF2F7F4)
-val TextSecondary = Color(0xFFA8C2B8)
-val TextMuted = Color(0xFF7B9B8E)
+val EmeraldBackground = Color(0xFF0F1715)
+val DeepEmeraldBackground = Color(0xFF0A0F0E)
+val TopBarEmerald = Color(0xFF18221F)
+val CardEmerald = Color(0xFF18221F)
+val EmeraldSurface = Color(0xFF18221F)
+val EmeraldSurfaceElevated = Color(0xFF1E2925)
+val EmeraldChip = Color(0xFF16342A)
+val EmeraldOutline = Color(0xFF2A3531)
+val GoldAccent = Color(0xFFE2C25B)
+val GoldAccentDim = Color(0x33E2C25B)
+val EmeraldSecondary = Color(0xFF1E8A70)
+val TextPrimary = Color(0xFFEDEBE4)
+val TextSecondary = Color(0xFF9BA8A3)
+val TextMuted = Color(0xFF7B8983)
 val YouTubeAccent = Color(0xFFE56B6F)
 val LinkAccent = Color(0xFF4CC2A0)
 val DangerRed = Color(0xFFE05A5A)
 
 private val SahlDarkColorScheme = darkColorScheme(
-    primary = GoldAccent,
-    onPrimary = EmeraldBackground,
-    primaryContainer = GoldAccentDim,
-    onPrimaryContainer = GoldAccent,
-    secondary = EmeraldSecondary,
+    primary = EmeraldSecondary,
+    onPrimary = Color.White,
+    primaryContainer = EmeraldChip,
+    onPrimaryContainer = EmeraldSecondary,
+    secondary = GoldAccent,
     onSecondary = EmeraldBackground,
-    secondaryContainer = EmeraldChip,
-    onSecondaryContainer = TextPrimary,
+    secondaryContainer = GoldAccentDim,
+    onSecondaryContainer = GoldAccent,
     background = EmeraldBackground,
     onBackground = TextPrimary,
     surface = EmeraldSurface,
@@ -43,7 +43,7 @@ private val SahlDarkColorScheme = darkColorScheme(
     surfaceVariant = EmeraldSurfaceElevated,
     onSurfaceVariant = TextSecondary,
     outline = EmeraldOutline,
-    outlineVariant = Color(0xFF1D4035),
+    outlineVariant = Color(0xFF232E2A),
     error = DangerRed,
     onError = Color.White
 )
