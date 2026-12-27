@@ -13,11 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.sahl.bookmarks.R
 import com.sahl.bookmarks.data.ItemType
+import com.sahl.bookmarks.data.SmartFilter
 import com.sahl.bookmarks.data.SortOrder
 import com.sahl.bookmarks.ui.FilterState
 import com.sahl.bookmarks.ui.components.SahlPillToggle
@@ -57,17 +61,17 @@ import com.sahl.bookmarks.ui.theme.TextSecondary
 @Composable
 fun FilterSortSheet(
     filter: FilterState,
+    compactCards: Boolean,
     onSelectSortOrder: (SortOrder) -> Unit,
     onSelectType: (ItemType?) -> Unit,
+    onSelectSmartFilter: (SmartFilter) -> Unit,
     onToggleStarredOnly: (Boolean) -> Unit,
+    onToggleCompactCards: (Boolean) -> Unit,
     onResetFilters: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val hasActiveFilters = filter.sortOrder != SortOrder.NEWEST ||
-        filter.starredOnly ||
-        filter.type != null ||
-        filter.tagId != null
+    val hasActiveFilters = filter.hasActiveFilterOrSort
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -78,6 +82,7 @@ fun FilterSortSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
@@ -122,7 +127,9 @@ fun FilterSortSheet(
                         SortOrder.NEWEST to R.string.sort_newest,
                         SortOrder.OLDEST to R.string.sort_oldest,
                         SortOrder.TITLE to R.string.sort_title,
-                        SortOrder.DOMAIN to R.string.sort_domain
+                        SortOrder.DOMAIN to R.string.sort_domain,
+                        SortOrder.MOST_OPENED to R.string.sort_most_opened,
+                        SortOrder.RECENTLY_OPENED to R.string.sort_recently_opened
                     )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -162,7 +169,67 @@ fun FilterSortSheet(
                 }
             }
 
-            // Category & Starred section
+            // Smart Filters section
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldSurfaceElevated,
+                border = BorderStroke(1.dp, EmeraldOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.smart_filters_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    val smartOptions = listOf(
+                        SmartFilter.UNREAD to R.string.smart_filter_unread,
+                        SmartFilter.OFFLINE_SAVED to R.string.smart_filter_offline,
+                        SmartFilter.HAS_NOTES to R.string.smart_filter_notes,
+                        SmartFilter.UNTAGGED to R.string.smart_filter_untagged
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        smartOptions.forEach { (smart, labelRes) ->
+                            val selected = filter.smartFilter == smart
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onSelectSmartFilter(smart) },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                } else null,
+                                label = { Text(stringResource(labelRes)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    containerColor = EmeraldChip,
+                                    labelColor = TextSecondary,
+                                    selectedContainerColor = EmeraldSecondary,
+                                    selectedLabelColor = Color.White
+                                ),
+                                border = FilterChipDefaults.filterChipBorder(
+                                    enabled = true,
+                                    selected = selected,
+                                    borderColor = EmeraldOutline,
+                                    selectedBorderColor = EmeraldSecondary
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Category, Starred & Display Density section
             Surface(
                 shape = RoundedCornerShape(14.dp),
                 color = EmeraldSurfaceElevated,
@@ -240,6 +307,39 @@ fun FilterSortSheet(
                         SahlPillToggle(
                             checked = filter.starredOnly,
                             onCheckedChange = onToggleStarredOnly
+                        )
+                    }
+
+                    HorizontalDivider(color = EmeraldOutline.copy(alpha = 0.5f))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onToggleCompactCards(!compactCards) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ViewAgenda,
+                                contentDescription = null,
+                                tint = EmeraldSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.compact_cards_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary
+                            )
+                        }
+                        SahlPillToggle(
+                            checked = compactCards,
+                            onCheckedChange = onToggleCompactCards
                         )
                     }
                 }

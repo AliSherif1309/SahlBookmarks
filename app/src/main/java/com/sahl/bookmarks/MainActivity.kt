@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +30,7 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var appUpdates: AppUpdates
     private val prayerState = mutableStateOf(SahlPrayerState())
+    private val focusPulse = mutableIntStateOf(0)
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppPrefs.wrapContext(newBase))
@@ -53,6 +55,7 @@ class MainActivity : ComponentActivity() {
         val initialAppearance = AppPrefs.getAppearance(this)
         val initialLanguage = AppPrefs.getLanguage(this)
         val initialGentleRemembrance = AppPrefs.isGentleRemembranceEnabled(this)
+        val initialCompactCards = AppPrefs.isCompactCards(this)
         val barColor = if (initialAppearance == AppAppearance.DEEP_EMERALD) {
             0xFF0A0F0E.toInt()
         } else {
@@ -66,15 +69,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             var appearance by remember { mutableStateOf(initialAppearance) }
             var gentleRemembranceEnabled by remember { mutableStateOf(initialGentleRemembrance) }
+            var compactCards by remember { mutableStateOf(initialCompactCards) }
             val currentPrayerState by prayerState
+            val currentFocusPulse by focusPulse
             SahlBookmarksTheme(deepEmerald = appearance == AppAppearance.DEEP_EMERALD) {
                 BookmarksScreen(
                     viewModel = viewModel,
                     appUpdates = appUpdates,
                     currentLanguage = initialLanguage,
                     currentAppearance = appearance,
+                    compactCards = compactCards,
+                    focusPulse = currentFocusPulse,
                     gentleRemembranceEnabled = gentleRemembranceEnabled,
                     adhanGentleRemembranceEnabled = currentPrayerState.gentleRemembranceEnabled,
+                    onToggleCompactCards = { enabled ->
+                        AppPrefs.setCompactCards(this, enabled)
+                        compactCards = enabled
+                    },
                     onToggleGentleRemembrance = { enabled ->
                         AppPrefs.setGentleRemembranceEnabled(this, enabled)
                         gentleRemembranceEnabled = enabled
@@ -93,6 +104,13 @@ class MainActivity : ComponentActivity() {
         }
 
         appUpdates.check(manual = false)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            focusPulse.intValue += 1
+        }
     }
 
     override fun onResume() {

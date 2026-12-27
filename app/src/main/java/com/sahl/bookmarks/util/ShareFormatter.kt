@@ -37,4 +37,11 @@ object ShareFormatter {
         }
         return parts.joinToString("\n\n")
     }
+
+    fun formatMultiple(entries: List<SavedItemWithTags>): String {
+        return entries
+            .map { format(it) }
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n---\n\n")
+    }
 }

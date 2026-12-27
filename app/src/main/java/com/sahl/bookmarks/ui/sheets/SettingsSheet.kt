@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,14 +73,18 @@ import com.sahl.bookmarks.ui.theme.TextSecondary
 fun SettingsSheet(
     currentLanguage: AppLanguage,
     currentAppearance: AppAppearance,
+    compactCards: Boolean = false,
+    missingMetadataCount: Int = 0,
     gentleRemembranceEnabled: Boolean = true,
     adhanGentleRemembranceEnabled: Boolean = true,
     appUpdates: AppUpdates,
+    onToggleCompactCards: (Boolean) -> Unit = {},
     onToggleGentleRemembrance: (Boolean) -> Unit = {},
     onSelectLanguage: (AppLanguage) -> Unit,
     onSelectAppearance: (AppAppearance) -> Unit,
     onOpenBackup: () -> Unit,
     onOpenTagManager: () -> Unit,
+    onRefreshMissingMetadata: () -> Unit = {},
     onOpenRepo: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -155,6 +160,33 @@ fun SettingsSheet(
                         )
                     }
                 }
+                HorizontalDivider(color = EmeraldOutline.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.compact_cards_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.compact_cards_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    SahlPillToggle(
+                        checked = compactCards,
+                        onCheckedChange = onToggleCompactCards
+                    )
+                }
             }
 
             // Appearance section (locked Sahl emerald/gold palette)
@@ -190,6 +222,33 @@ fun SettingsSheet(
                             )
                         )
                     }
+                }
+                HorizontalDivider(color = EmeraldOutline.copy(alpha = 0.5f))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.compact_cards_label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = TextPrimary
+                        )
+                        Text(
+                            text = stringResource(R.string.compact_cards_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    SahlPillToggle(
+                        checked = compactCards,
+                        onCheckedChange = onToggleCompactCards
+                    )
                 }
             }
 
@@ -256,6 +315,18 @@ fun SettingsSheet(
                         onOpenTagManager()
                     }
                 )
+                if (missingMetadataCount > 0) {
+                    HorizontalDivider(color = EmeraldOutline.copy(alpha = 0.5f))
+                    SettingsActionRow(
+                        icon = Icons.Rounded.Refresh,
+                        title = stringResource(R.string.fetch_missing_metadata),
+                        subtitle = stringResource(R.string.fetch_missing_metadata_subtitle, missingMetadataCount),
+                        onClick = {
+                            onDismiss()
+                            onRefreshMissingMetadata()
+                        }
+                    )
+                }
             }
 
             // In-App Updater section (ported from SahlTasks)

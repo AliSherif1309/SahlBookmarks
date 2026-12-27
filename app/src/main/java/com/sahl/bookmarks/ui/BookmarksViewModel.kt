@@ -5,9 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.sahl.bookmarks.data.BookmarkCounts
 import com.sahl.bookmarks.data.BookmarkRepository
+import com.sahl.bookmarks.data.DomainWithCount
 import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.SavedItemWithTags
+import com.sahl.bookmarks.data.SmartFilter
 import com.sahl.bookmarks.data.SortOrder
 import com.sahl.bookmarks.data.Tag
 import com.sahl.bookmarks.data.TagWithCount
@@ -26,10 +28,25 @@ import kotlinx.coroutines.withContext
 data class FilterState(
     val isArchived: Boolean = false,
     val type: ItemType? = null,
-    val tagId: Long? = null,
+    val selectedTagIds: Set<Long> = emptySet(),
     val query: String = "",
     val sortOrder: SortOrder = SortOrder.NEWEST,
-    val starredOnly: Boolean = false
+    val starredOnly: Boolean = false,
+    val smartFilter: SmartFilter = SmartFilter.NONE,
+    val domainFilter: String? = null
+) {
+    val hasActiveFilterOrSort: Boolean
+        get() = sortOrder != SortOrder.NEWEST ||
+            starredOnly ||
+            type != null ||
+            selectedTagIds.isNotEmpty() ||
+            smartFilter != SmartFilter.NONE ||
+            !domainFilter.isNullOrBlank()
+}
+
+data class BatchRefreshProgress(
+    val done: Int,
+    val total: Int
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +56,9 @@ class BookmarksViewModel(
 
     private val _filterState = MutableStateFlow(FilterState())
     val filterState: StateFlow<FilterState> = _filterState.asStateFlow()
+
+    private val _batchRefreshProgress = MutableStateFlow<BatchRefreshProgress?>(null)
+    val batchRefreshProgress: StateFlow<BatchRefreshProgress?> = _batchRefreshProgress.asStateFlow()
 
     val counts: StateFlow<BookmarkCounts> = repository.observeCounts()
         .stateIn(
@@ -52,10 +72,12 @@ class BookmarksViewModel(
             repository.observeItems(
                 isArchived = filter.isArchived,
                 type = filter.type,
-                tagId = filter.tagId,
+                selectedTagIds = filter.selectedTagIds,
                 query = filter.query,
                 sortOrder = filter.sortOrder,
-                starredOnly = filter.starredOnly
+                starredOnly = filter.starredOnly,
+                smartFilter = filter.smartFilter,
+                domainFilter = filter.domainFilter
             )
         }
         .stateIn(
@@ -78,6 +100,13 @@ class BookmarksViewModel(
             initialValue = emptyList()
         )
 
+    val domainsWithCount: StateFlow<List<DomainWithCount>> = repository.observeDomainsWithCount()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
     fun setSearchQuery(query: String) {
         _filterState.value = _filterState.value.copy(query = query)
     }
@@ -90,9 +119,14 @@ class BookmarksViewModel(
         _filterState.value = _filterState.value.copy(type = type)
     }
 
-    fun setTagFilter(tagId: Long?) {
-        val current = _filterState.value.tagId
-        _filterState.value = _filterState.value.copy(tagId = if (current == tagId) null else tagId)
+    fun toggleTagFilter(tagId: Long) {
+        val current = _filterState.value.selectedTagIds
+        val next = if (tagId in current) current - tagId else current + tagId
+        _filterState.value = _filterState.value.copy(selectedTagIds = next)
+    }
+
+    fun clearTagFilters() {
+        _filterState.value = _filterState.value.copy(selectedTagIds = emptySet())
     }
 
     fun setSortOrder(sortOrder: SortOrder) {
@@ -103,25 +137,43 @@ class BookmarksViewModel(
         _filterState.value = _filterState.value.copy(starredOnly = starredOnly)
     }
 
+    fun setSmartFilter(smartFilter: SmartFilter) {
+        val next = if (_filterState.value.smartFilter == smartFilter) SmartFilter.NONE else smartFilter
+        _filterState.value = _filterState.value.copy(smartFilter = next)
+    }
+
+    fun setDomainFilter(domain: String?) {
+        val normalized = domain?.trim()?.takeIf { it.isNotEmpty() }
+        _filterState.value = _filterState.value.copy(
+            domainFilter = if (_filterState.value.domainFilter.equals(normalized, ignoreCase = true)) null else normalized
+        )
+    }
+
     fun applyDrawerFilter(
         isArchived: Boolean = false,
         type: ItemType? = null,
-        starredOnly: Boolean = false
+        starredOnly: Boolean = false,
+        smartFilter: SmartFilter = SmartFilter.NONE,
+        domainFilter: String? = null
     ) {
         _filterState.value = _filterState.value.copy(
             isArchived = isArchived,
             type = type,
             starredOnly = starredOnly,
-            tagId = null
+            smartFilter = smartFilter,
+            domainFilter = domainFilter,
+            selectedTagIds = emptySet()
         )
     }
 
     fun resetFilters() {
         _filterState.value = _filterState.value.copy(
             type = null,
-            tagId = null,
+            selectedTagIds = emptySet(),
             sortOrder = SortOrder.NEWEST,
-            starredOnly = false
+            starredOnly = false,
+            smartFilter = SmartFilter.NONE,
+            domainFilter = null
         )
     }
 
@@ -140,6 +192,10 @@ class BookmarksViewModel(
         note: String,
         tagNames: List<String>,
         isTitleUserEdited: Boolean = false,
+        isStarred: Boolean = false,
+        description: String = "",
+        authorName: String = "",
+        saveOfflineCopy: Boolean = false,
         onSaved: () -> Unit = {}
     ) {
         viewModelScope.launch {
@@ -152,9 +208,47 @@ class BookmarksViewModel(
                 snippetText = snippetText,
                 note = note,
                 tagNames = tagNames,
-                isTitleUserEdited = isTitleUserEdited
+                isTitleUserEdited = isTitleUserEdited,
+                isStarred = isStarred,
+                description = description,
+                authorName = authorName,
+                saveOfflineCopy = saveOfflineCopy
             )
             onSaved()
+        }
+    }
+
+    fun mergeIntoExisting(
+        existingId: Long,
+        additionalNote: String,
+        additionalTags: List<String>,
+        starIfRequested: Boolean = false,
+        onMerged: (Boolean) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            val ok = repository.mergeIntoExisting(
+                existingId = existingId,
+                additionalNote = additionalNote,
+                additionalTags = additionalTags,
+                starIfRequested = starIfRequested,
+                restoreToInbox = true
+            )
+            onMerged(ok)
+        }
+    }
+
+    fun saveMultipleUrls(
+        rawUrls: List<String>,
+        tagNames: List<String>,
+        note: String = "",
+        isStarred: Boolean = false,
+        onDone: (ImportResult) -> Unit
+    ) {
+        viewModelScope.launch {
+            val res = withContext(Dispatchers.IO) {
+                repository.saveMultipleUrls(rawUrls, tagNames, note, isStarred)
+            }
+            onDone(res)
         }
     }
 
@@ -164,6 +258,35 @@ class BookmarksViewModel(
                 repository.fetchAndApplyMetadata(itemId, forceRefresh = true)
             }
             onResult(fetched)
+        }
+    }
+
+    fun refreshAllMissingMetadata(onComplete: (Int) -> Unit) {
+        if (_batchRefreshProgress.value != null) return
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                repository.refreshAllMissingMetadata { done, total ->
+                    _batchRefreshProgress.value = BatchRefreshProgress(done, total)
+                }
+            }
+            _batchRefreshProgress.value = null
+            onComplete(updated)
+        }
+    }
+
+    fun saveOfflineCopy(itemId: Long, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                repository.fetchAndSaveOfflineContent(itemId)
+            }
+            onResult(ok)
+        }
+    }
+
+    fun clearOfflineCopy(itemId: Long, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.clearOfflineContent(itemId)
+            onDone()
         }
     }
 
@@ -191,6 +314,18 @@ class BookmarksViewModel(
         }
     }
 
+    fun setRead(itemId: Long, isRead: Boolean) {
+        viewModelScope.launch {
+            repository.setRead(itemId, isRead)
+        }
+    }
+
+    fun recordOpen(itemId: Long) {
+        viewModelScope.launch {
+            repository.recordOpen(itemId)
+        }
+    }
+
     fun setArchived(itemId: Long, archived: Boolean) {
         viewModelScope.launch {
             repository.setArchived(itemId, archived)
@@ -203,10 +338,17 @@ class BookmarksViewModel(
         }
     }
 
-    // Phase 4: Bulk operations
+    // Bulk operations
     fun bulkSetStarred(ids: List<Long>, starred: Boolean, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             repository.bulkSetStarred(ids, starred)
+            onDone()
+        }
+    }
+
+    fun bulkSetRead(ids: List<Long>, isRead: Boolean, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.bulkSetRead(ids, isRead)
             onDone()
         }
     }
@@ -245,7 +387,7 @@ class BookmarksViewModel(
         }
     }
 
-    // Phase 4: Tag Manager
+    // Tag Manager
     fun createTag(name: String) {
         viewModelScope.launch {
             repository.createTag(name)
@@ -262,8 +404,11 @@ class BookmarksViewModel(
     fun mergeTags(sourceTagId: Long, targetTagId: Long, onDone: (Boolean) -> Unit = {}) {
         viewModelScope.launch {
             val ok = repository.mergeTags(sourceTagId, targetTagId)
-            if (ok && _filterState.value.tagId == sourceTagId) {
-                _filterState.value = _filterState.value.copy(tagId = targetTagId)
+            val current = _filterState.value.selectedTagIds
+            if (ok && sourceTagId in current) {
+                _filterState.value = _filterState.value.copy(
+                    selectedTagIds = (current - sourceTagId) + targetTagId
+                )
             }
             onDone(ok)
         }
@@ -272,8 +417,10 @@ class BookmarksViewModel(
     fun deleteTag(tagId: Long, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             repository.deleteTag(tagId)
-            if (_filterState.value.tagId == tagId) {
-                _filterState.value = _filterState.value.copy(tagId = null)
+            if (tagId in _filterState.value.selectedTagIds) {
+                _filterState.value = _filterState.value.copy(
+                    selectedTagIds = _filterState.value.selectedTagIds - tagId
+                )
             }
             onDone()
         }
@@ -282,6 +429,13 @@ class BookmarksViewModel(
     fun exportJson(onReady: (Result<Pair<Int, String>>) -> Unit) {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) { runCatching { repository.exportJson() } }
+            onReady(result)
+        }
+    }
+
+    fun exportMarkdown(onReady: (Result<Pair<Int, String>>) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { repository.exportMarkdown() } }
             onReady(result)
         }
     }
