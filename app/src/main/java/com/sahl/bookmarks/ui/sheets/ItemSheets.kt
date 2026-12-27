@@ -1,8 +1,11 @@
 package com.sahl.bookmarks.ui.sheets
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,12 +19,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MarkEmailUnread
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
@@ -32,6 +44,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +64,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,11 +75,12 @@ import com.sahl.bookmarks.data.ItemType
 import com.sahl.bookmarks.data.SavedItem
 import com.sahl.bookmarks.data.SavedItemWithTags
 import com.sahl.bookmarks.data.Tag
-import com.sahl.bookmarks.util.ShareFormatter
 import com.sahl.bookmarks.ui.components.TagPickerSection
 import com.sahl.bookmarks.ui.components.TypeBadge
+import com.sahl.bookmarks.ui.components.readClipboardText
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.theme.DangerRed
+import com.sahl.bookmarks.ui.theme.EmeraldChip
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
 import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
@@ -72,14 +89,21 @@ import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
+import com.sahl.bookmarks.util.MetadataFetcher
 import com.sahl.bookmarks.util.ParsedCapture
+import com.sahl.bookmarks.util.ShareFormatter
+import com.sahl.bookmarks.util.TagSuggester
+import com.sahl.bookmarks.util.TimeFormatter
 import com.sahl.bookmarks.util.UrlCleaner
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ManualAddSheet(
     availableTags: List<Tag>,
+    initialInput: String = "",
     onFindDuplicate: suspend (cleanUrl: String?, snippetText: String?) -> SavedItem? = { _, _ -> null },
+    onMergeDuplicate: ((existingId: Long, note: String, tagNames: List<String>, isStarred: Boolean) -> Unit)? = null,
+    onSaveMultipleUrls: ((urls: List<String>, tagNames: List<String>, note: String, isStarred: Boolean) -> Unit)? = null,
     onDismiss: () -> Unit,
     onSave: (
         type: ItemType,
@@ -90,31 +114,82 @@ fun ManualAddSheet(
         snippetText: String?,
         note: String,
         tagNames: List<String>,
-        isTitleUserEdited: Boolean
+        isTitleUserEdited: Boolean,
+        isStarred: Boolean,
+        description: String,
+        authorName: String,
+        saveOfflineCopy: Boolean
     ) -> Unit
 ) {
+    val context = LocalContext.current
+    val starterTag = stringResource(R.string.starter_category_benefits)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var rawInput by remember { mutableStateOf("") }
+    var rawInput by remember { mutableStateOf(initialInput) }
     var titleOverride by remember { mutableStateOf("") }
     var userEditedTitle by remember { mutableStateOf(false) }
+    var fetchedDescription by remember { mutableStateOf("") }
+    var fetchedAuthor by remember { mutableStateOf("") }
+    var isFetchingPreview by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
+    var isStarred by remember { mutableStateOf(false) }
+    var saveOfflineCopy by remember { mutableStateOf(false) }
     var showEmptyError by remember { mutableStateOf(false) }
     var duplicateItem by remember { mutableStateOf<SavedItem?>(null) }
+
+    val multipleUrls = remember(rawInput) {
+        if (rawInput.isBlank()) emptyList() else UrlCleaner.extractMultipleUrls(rawInput)
+    }
+    val isMultiUrlPaste = multipleUrls.size >= 2
 
     val parsed: ParsedCapture? = remember(rawInput) {
         if (rawInput.isBlank()) null else UrlCleaner.parseSharedInput(rawInput)
     }
 
-    LaunchedEffect(parsed?.cleanUrl, parsed?.snippetText) {
-        duplicateItem = if (parsed == null) {
-            null
+    LaunchedEffect(parsed?.cleanUrl, parsed?.snippetText, isMultiUrlPaste) {
+        if (parsed == null || isMultiUrlPaste) {
+            duplicateItem = null
         } else {
-            onFindDuplicate(parsed.cleanUrl, parsed.snippetText)
+            duplicateItem = onFindDuplicate(parsed.cleanUrl, parsed.snippetText)
         }
     }
 
-    val displayedTitle = if (userEditedTitle) titleOverride else parsed?.title.orEmpty()
+    // Live metadata preview fetch when a single URL is entered
+    LaunchedEffect(parsed?.cleanUrl, isMultiUrlPaste) {
+        fetchedDescription = ""
+        fetchedAuthor = ""
+        val targetUrl = parsed?.cleanUrl
+        if (parsed == null || isMultiUrlPaste || parsed.type == ItemType.SNIPPET || targetUrl.isNullOrBlank()) {
+            isFetchingPreview = false
+            return@LaunchedEffect
+        }
+        isFetchingPreview = true
+        val meta = runCatching { MetadataFetcher.fetchMetadata(parsed.type, targetUrl) }.getOrNull()
+        isFetchingPreview = false
+        if (meta != null) {
+            if (!userEditedTitle && !meta.title.isNullOrBlank()) {
+                titleOverride = meta.title
+            }
+            fetchedDescription = meta.description.orEmpty()
+            fetchedAuthor = meta.authorName.orEmpty()
+        }
+    }
+
+    val displayedTitle = when {
+        userEditedTitle -> titleOverride
+        titleOverride.isNotBlank() -> titleOverride
+        else -> parsed?.title.orEmpty()
+    }
+
+    val suggestedTags = remember(parsed, availableTags, selectedTags, starterTag) {
+        if (parsed == null) emptyList()
+        else TagSuggester.suggest(
+            parsed = parsed,
+            availableTags = availableTags,
+            alreadySelected = selectedTags,
+            starterBenefitsTag = starterTag
+        )
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -146,7 +221,7 @@ fun ManualAddSheet(
                         style = MaterialTheme.typography.titleLarge,
                         color = TextPrimary
                     )
-                    if (parsed != null) {
+                    if (parsed != null && !isMultiUrlPaste) {
                         TypeBadge(type = parsed.type)
                     }
                 }
@@ -186,10 +261,9 @@ fun ManualAddSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            val context = androidx.compose.ui.platform.LocalContext.current
             OutlinedButton(
                 onClick = {
-                    val clip = com.sahl.bookmarks.ui.components.readClipboardText(context)
+                    val clip = readClipboardText(context)
                     if (clip.isNullOrBlank()) {
                         android.widget.Toast.makeText(
                             context,
@@ -209,7 +283,7 @@ fun ManualAddSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Rounded.ContentCopy,
+                    imageVector = Icons.Rounded.ContentPaste,
                     contentDescription = null,
                     tint = EmeraldSecondary,
                     modifier = Modifier.size(16.dp)
@@ -221,7 +295,42 @@ fun ManualAddSheet(
                 )
             }
 
-            if (parsed?.cleanUrl != null) {
+            // Multi-URL Bulk Import banner
+            if (isMultiUrlPaste && onSaveMultipleUrls != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = EmeraldChip,
+                    border = BorderStroke(1.dp, EmeraldSecondary),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Link,
+                            contentDescription = null,
+                            tint = EmeraldSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.multi_url_detected, multipleUrls.size),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary
+                            )
+                            Text(
+                                text = stringResource(R.string.multi_url_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!isMultiUrlPaste && parsed?.cleanUrl != null) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = EmeraldSurfaceElevated,
@@ -242,27 +351,63 @@ fun ManualAddSheet(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (fetchedAuthor.isNotBlank() || fetchedDescription.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = listOfNotNull(
+                                    fetchedAuthor.takeIf { it.isNotBlank() },
+                                    fetchedDescription.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
             duplicateItem?.let { existing ->
-                DuplicateWarningBanner(existing = existing)
+                DuplicateWarningBanner(
+                    existing = existing,
+                    onMerge = if (onMergeDuplicate != null) {
+                        {
+                            onMergeDuplicate(
+                                existing.id,
+                                note.trim(),
+                                selectedTags.toList(),
+                                isStarred
+                            )
+                        }
+                    } else null
+                )
             }
 
-            OutlinedTextField(
-                value = displayedTitle,
-                onValueChange = {
-                    userEditedTitle = true
-                    titleOverride = it
-                },
-                label = { Text(stringResource(R.string.title_label)) },
-                placeholder = { Text(stringResource(R.string.title_placeholder), color = TextMuted) },
-                singleLine = true,
-                colors = sahlTextFieldColors(),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (!isMultiUrlPaste) {
+                OutlinedTextField(
+                    value = displayedTitle,
+                    onValueChange = {
+                        userEditedTitle = true
+                        titleOverride = it
+                    },
+                    label = { Text(stringResource(R.string.title_label)) },
+                    placeholder = { Text(stringResource(R.string.title_placeholder), color = TextMuted) },
+                    trailingIcon = if (isFetchingPreview) {
+                        {
+                            CircularProgressIndicator(
+                                color = EmeraldSecondary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    } else null,
+                    singleLine = true,
+                    colors = sahlTextFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             TagPickerSection(
                 availableTags = availableTags,
@@ -274,6 +419,15 @@ fun ManualAddSheet(
                     selectedTags = addTagName(selectedTags, newName)
                 }
             )
+
+            if (suggestedTags.isNotEmpty()) {
+                SuggestedTagsRow(
+                    suggestions = suggestedTags,
+                    onSelectSuggestion = { name ->
+                        selectedTags = addTagName(selectedTags, name)
+                    }
+                )
+            }
 
             OutlinedTextField(
                 value = note,
@@ -287,8 +441,72 @@ fun ManualAddSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // Quick options row: Star & Save Offline Copy
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = isStarred,
+                    onClick = { isStarred = !isStarred },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = null,
+                            tint = if (isStarred) GoldAccent else TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.star)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = EmeraldSurfaceElevated,
+                        labelColor = TextSecondary,
+                        selectedContainerColor = GoldAccent.copy(alpha = 0.18f),
+                        selectedLabelColor = GoldAccent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isStarred,
+                        borderColor = EmeraldOutline,
+                        selectedBorderColor = GoldAccent
+                    )
+                )
+
+                if (!isMultiUrlPaste && parsed?.type == ItemType.LINK) {
+                    FilterChip(
+                        selected = saveOfflineCopy,
+                        onClick = { saveOfflineCopy = !saveOfflineCopy },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDownload,
+                                contentDescription = null,
+                                tint = if (saveOfflineCopy) Color.White else EmeraldSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = { Text(stringResource(R.string.save_offline_copy)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = EmeraldSurfaceElevated,
+                            labelColor = TextSecondary,
+                            selectedContainerColor = EmeraldSecondary,
+                            selectedLabelColor = Color.White
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = saveOfflineCopy,
+                            borderColor = EmeraldOutline,
+                            selectedBorderColor = EmeraldSecondary
+                        )
+                    )
+                }
+            }
+
             Button(
                 onClick = {
+                    if (isMultiUrlPaste && onSaveMultipleUrls != null) {
+                        onSaveMultipleUrls(multipleUrls, selectedTags.toList(), note.trim(), isStarred)
+                        return@Button
+                    }
                     val result = parsed
                     if (result == null) {
                         showEmptyError = true
@@ -304,7 +522,11 @@ fun ManualAddSheet(
                         result.snippetText,
                         note.trim(),
                         selectedTags.toList(),
-                        userEditedTitle
+                        userEditedTitle,
+                        isStarred,
+                        fetchedDescription,
+                        fetchedAuthor,
+                        saveOfflineCopy
                     )
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -317,7 +539,11 @@ fun ManualAddSheet(
                     .height(50.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.save),
+                    text = if (isMultiUrlPaste && onSaveMultipleUrls != null) {
+                        stringResource(R.string.save_all_links, multipleUrls.size)
+                    } else {
+                        stringResource(R.string.save)
+                    },
                     style = MaterialTheme.typography.titleSmall
                 )
             }
@@ -334,9 +560,14 @@ fun ItemDetailSheet(
     onSave: (newTitle: String, newNote: String, tagNames: List<String>) -> Unit,
     onRefreshTitle: (onResult: (String?) -> Unit) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onOpenReader: () -> Unit,
+    onSaveOfflineCopy: (onDone: (Boolean) -> Unit) -> Unit,
+    onClearOfflineCopy: () -> Unit,
+    onFilterDomain: (String) -> Unit,
     onCopy: (String) -> Unit,
     onShare: (String) -> Unit,
     onToggleStar: () -> Unit,
+    onToggleRead: () -> Unit,
     onToggleArchive: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -349,10 +580,12 @@ fun ItemDetailSheet(
     }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var isSavingOffline by remember { mutableStateOf(false) }
 
     val primaryPayload = item.cleanUrl ?: item.url ?: item.snippetText.orEmpty()
     val canRefreshMetadata = item.type != ItemType.SNIPPET &&
         !(item.cleanUrl ?: item.url).isNullOrBlank()
+    val hasOfflineCopy = !item.offlineContent.isNullOrBlank()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -387,6 +620,13 @@ fun ItemDetailSheet(
                     TypeBadge(type = item.type)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onToggleRead) {
+                        Icon(
+                            imageVector = if (item.isRead) Icons.Rounded.CheckCircle else Icons.Rounded.MarkEmailUnread,
+                            contentDescription = stringResource(if (item.isRead) R.string.mark_unread else R.string.mark_read),
+                            tint = if (item.isRead) EmeraldSecondary else TextSecondary
+                        )
+                    }
                     IconButton(onClick = { onShare(ShareFormatter.format(entry)) }) {
                         Icon(
                             imageVector = Icons.Rounded.Share,
@@ -409,6 +649,64 @@ fun ItemDetailSheet(
                             contentDescription = stringResource(R.string.close),
                             tint = TextSecondary
                         )
+                    }
+                }
+            }
+
+            // Rich Metadata & Activity Info Box
+            val infoParts = buildList {
+                if (item.authorName.isNotBlank()) add(item.authorName)
+                val createdRel = TimeFormatter.formatRelative(item.createdAt)
+                if (createdRel.isNotEmpty()) add(createdRel)
+                if (item.openCount > 0) add(stringResource(R.string.opened_count_label, item.openCount))
+                if (item.readingTimeMinutes > 0) add(stringResource(R.string.reading_time_min, item.readingTimeMinutes))
+            }
+            if (infoParts.isNotEmpty() || !item.domain.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (infoParts.isNotEmpty()) {
+                        Text(
+                            text = infoParts.joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (!item.domain.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = EmeraldChip,
+                            border = BorderStroke(1.dp, EmeraldOutline),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onFilterDomain(item.domain)
+                                    onDismiss()
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Public,
+                                    contentDescription = null,
+                                    tint = EmeraldSecondary,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = item.domain,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldSecondary
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -437,6 +735,16 @@ fun ItemDetailSheet(
                             maxLines = if (item.type == ItemType.SNIPPET) 5 else 3,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (item.description.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = item.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -486,6 +794,83 @@ fun ItemDetailSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+            }
+
+            // Offline Reader / Save Offline Copy row
+            if (item.type == ItemType.SNIPPET || item.type == ItemType.LINK) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (item.type == ItemType.SNIPPET || hasOfflineCopy) {
+                        OutlinedButton(
+                            onClick = {
+                                onDismiss()
+                                onOpenReader()
+                            },
+                            border = BorderStroke(1.dp, EmeraldSecondary),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                                contentDescription = null,
+                                tint = EmeraldSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(
+                                    if (item.type == ItemType.SNIPPET) R.string.open_reader
+                                    else R.string.read_offline
+                                ),
+                                color = EmeraldSecondary
+                            )
+                        }
+                        if (hasOfflineCopy) {
+                            OutlinedButton(
+                                onClick = onClearOfflineCopy,
+                                border = BorderStroke(1.dp, EmeraldOutline),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.remove_offline_copy),
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                    } else if (item.type == ItemType.LINK) {
+                        OutlinedButton(
+                            enabled = !isSavingOffline,
+                            onClick = {
+                                isSavingOffline = true
+                                onSaveOfflineCopy { isSavingOffline = false }
+                            },
+                            border = BorderStroke(1.dp, EmeraldOutline),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            if (isSavingOffline) {
+                                CircularProgressIndicator(
+                                    color = EmeraldSecondary,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(stringResource(R.string.saving_offline_copy), color = EmeraldSecondary)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.CloudDownload,
+                                    contentDescription = null,
+                                    tint = EmeraldSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.save_offline_copy), color = EmeraldSecondary)
+                            }
+                        }
+                    }
                 }
             }
 
@@ -657,35 +1042,115 @@ fun ItemDetailSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DuplicateWarningBanner(existing: SavedItem) {
+fun SuggestedTagsRow(
+    suggestions: List<String>,
+    onSelectSuggestion: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = GoldAccent,
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                text = stringResource(R.string.suggested_tags_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = GoldAccent
+            )
+        }
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            suggestions.forEach { tagName ->
+                Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = GoldAccent.copy(alpha = 0.12f),
+                    border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSelectSuggestion(tagName) }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            tint = GoldAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "#$tagName",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GoldAccent
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DuplicateWarningBanner(
+    existing: SavedItem,
+    onMerge: (() -> Unit)? = null
+) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = GoldAccent.copy(alpha = 0.14f),
         border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.65f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Info,
-                contentDescription = null,
-                tint = GoldAccent,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = stringResource(
-                    if (existing.isArchived) R.string.duplicate_in_archive else R.string.duplicate_in_inbox,
-                    existing.title.ifBlank { existing.domain.orEmpty() }
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = GoldAccent,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = GoldAccent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(
+                        if (existing.isArchived) R.string.duplicate_in_archive else R.string.duplicate_in_inbox,
+                        existing.title.ifBlank { existing.domain.orEmpty() }
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = GoldAccent,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (onMerge != null) {
+                OutlinedButton(
+                    onClick = onMerge,
+                    border = BorderStroke(1.dp, GoldAccent.copy(alpha = 0.7f)),
+                    shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = stringResource(R.string.merge_into_existing),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = GoldAccent
+                    )
+                }
+            }
         }
     }
 }

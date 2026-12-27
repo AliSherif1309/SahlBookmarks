@@ -6,10 +6,14 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,10 +28,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -62,17 +72,21 @@ import com.sahl.bookmarks.ui.components.TypeBadge
 import com.sahl.bookmarks.ui.components.readClipboardText
 import com.sahl.bookmarks.ui.components.sahlTextFieldColors
 import com.sahl.bookmarks.ui.sheets.DuplicateWarningBanner
+import com.sahl.bookmarks.ui.sheets.SuggestedTagsRow
 import com.sahl.bookmarks.ui.sheets.addTagName
 import com.sahl.bookmarks.ui.sheets.toggleTagName
 import com.sahl.bookmarks.ui.theme.EmeraldOutline
 import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurface
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
+import com.sahl.bookmarks.ui.theme.GoldAccent
 import com.sahl.bookmarks.ui.theme.SahlBookmarksTheme
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
+import com.sahl.bookmarks.util.MetadataFetcher
 import com.sahl.bookmarks.util.ParsedCapture
+import com.sahl.bookmarks.util.TagSuggester
 import com.sahl.bookmarks.util.UrlCleaner
 import kotlinx.coroutines.launch
 
@@ -84,6 +98,11 @@ class ShareCaptureActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        )
 
         val extracted = extractShareIntentInput(intent)
         if (extracted == null) {
@@ -105,7 +124,24 @@ class ShareCaptureActivity : ComponentActivity() {
                     availableTags = allTags,
                     onFindDuplicate = { cleanUrl, snippet -> repository.findDuplicate(cleanUrl, snippet) },
                     onDismiss = { finishSilently() },
-                    onSave = { currentParsed, title, note, tagNames, isTitleUserEdited ->
+                    onMergeDuplicate = { existingId, note, tagNames, isStarred ->
+                        scope.launch {
+                            repository.mergeIntoExisting(
+                                existingId = existingId,
+                                additionalNote = note,
+                                additionalTags = tagNames,
+                                starIfRequested = isStarred,
+                                restoreToInbox = true
+                            )
+                            Toast.makeText(
+                                this@ShareCaptureActivity,
+                                getString(R.string.merged_duplicate_toast),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            finishSilently()
+                        }
+                    },
+                    onSave = { currentParsed, title, note, tagNames, isTitleUserEdited, isStarred, desc, author, saveOffline ->
                         scope.launch {
                             repository.saveNewItem(
                                 type = currentParsed.type,
@@ -116,7 +152,11 @@ class ShareCaptureActivity : ComponentActivity() {
                                 snippetText = currentParsed.snippetText,
                                 note = note,
                                 tagNames = tagNames,
-                                isTitleUserEdited = isTitleUserEdited
+                                isTitleUserEdited = isTitleUserEdited,
+                                isStarred = isStarred,
+                                description = desc,
+                                authorName = author,
+                                saveOfflineCopy = saveOffline
                             )
                             Toast.makeText(
                                 this@ShareCaptureActivity,
@@ -166,27 +206,73 @@ internal fun extractShareIntentInput(intent: Intent?): ShareIntentInput? {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ShareCaptureSheet(
     initialParsed: ParsedCapture,
     availableTags: List<Tag>,
     onFindDuplicate: suspend (cleanUrl: String?, snippetText: String?) -> SavedItem?,
     onDismiss: () -> Unit,
-    onSave: (ParsedCapture, title: String, note: String, tagNames: List<String>, isTitleUserEdited: Boolean) -> Unit
+    onMergeDuplicate: (existingId: Long, note: String, tagNames: List<String>, isStarred: Boolean) -> Unit,
+    onSave: (
+        ParsedCapture,
+        title: String,
+        note: String,
+        tagNames: List<String>,
+        isTitleUserEdited: Boolean,
+        isStarred: Boolean,
+        description: String,
+        authorName: String,
+        saveOfflineCopy: Boolean
+    ) -> Unit
 ) {
     val context = LocalContext.current
+    val starterTag = stringResource(R.string.starter_category_benefits)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var parsed by remember { mutableStateOf(initialParsed) }
     var title by remember { mutableStateOf(initialParsed.title) }
     var userEditedTitle by remember { mutableStateOf(false) }
+    var fetchedDescription by remember { mutableStateOf("") }
+    var fetchedAuthor by remember { mutableStateOf("") }
+    var isFetchingPreview by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
     var selectedTags by remember { mutableStateOf(setOf<String>()) }
+    var isStarred by remember { mutableStateOf(false) }
+    var saveOfflineCopy by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var duplicateItem by remember { mutableStateOf<SavedItem?>(null) }
 
     LaunchedEffect(parsed.cleanUrl, parsed.snippetText) {
         duplicateItem = onFindDuplicate(parsed.cleanUrl, parsed.snippetText)
+    }
+
+    LaunchedEffect(parsed.cleanUrl) {
+        fetchedDescription = ""
+        fetchedAuthor = ""
+        val targetUrl = parsed.cleanUrl
+        if (parsed.type == ItemType.SNIPPET || targetUrl.isNullOrBlank()) {
+            isFetchingPreview = false
+            return@LaunchedEffect
+        }
+        isFetchingPreview = true
+        val meta = runCatching { MetadataFetcher.fetchMetadata(parsed.type, targetUrl) }.getOrNull()
+        isFetchingPreview = false
+        if (meta != null) {
+            if (!userEditedTitle && !meta.title.isNullOrBlank()) {
+                title = meta.title
+            }
+            fetchedDescription = meta.description.orEmpty()
+            fetchedAuthor = meta.authorName.orEmpty()
+        }
+    }
+
+    val suggestedTags = remember(parsed, availableTags, selectedTags, starterTag) {
+        TagSuggester.suggest(
+            parsed = parsed,
+            availableTags = availableTags,
+            alreadySelected = selectedTags,
+            starterBenefitsTag = starterTag
+        )
     }
 
     val previewText = parsed.cleanUrl ?: parsed.snippetText.orEmpty()
@@ -256,12 +342,33 @@ private fun ShareCaptureSheet(
                             maxLines = 3,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (fetchedAuthor.isNotBlank() || fetchedDescription.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = listOfNotNull(
+                                    fetchedAuthor.takeIf { it.isNotBlank() },
+                                    fetchedDescription.takeIf { it.isNotBlank() }
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextMuted,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
 
             duplicateItem?.let { existing ->
-                DuplicateWarningBanner(existing = existing)
+                DuplicateWarningBanner(
+                    existing = existing,
+                    onMerge = {
+                        if (!isSaving) {
+                            isSaving = true
+                            onMergeDuplicate(existing.id, note.trim(), selectedTags.toList(), isStarred)
+                        }
+                    }
+                )
             }
 
             OutlinedButton(
@@ -306,6 +413,15 @@ private fun ShareCaptureSheet(
                 },
                 label = { Text(stringResource(R.string.title_label)) },
                 placeholder = { Text(stringResource(R.string.title_placeholder), color = TextMuted) },
+                trailingIcon = if (isFetchingPreview) {
+                    {
+                        CircularProgressIndicator(
+                            color = EmeraldSecondary,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                } else null,
                 singleLine = true,
                 colors = sahlTextFieldColors(),
                 shape = RoundedCornerShape(12.dp),
@@ -323,6 +439,15 @@ private fun ShareCaptureSheet(
                 }
             )
 
+            if (suggestedTags.isNotEmpty()) {
+                SuggestedTagsRow(
+                    suggestions = suggestedTags,
+                    onSelectSuggestion = { name ->
+                        selectedTags = addTagName(selectedTags, name)
+                    }
+                )
+            }
+
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
@@ -335,11 +460,80 @@ private fun ShareCaptureSheet(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                FilterChip(
+                    selected = isStarred,
+                    onClick = { isStarred = !isStarred },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                            contentDescription = null,
+                            tint = if (isStarred) GoldAccent else TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text(stringResource(R.string.star)) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = EmeraldSurfaceElevated,
+                        labelColor = TextSecondary,
+                        selectedContainerColor = GoldAccent.copy(alpha = 0.18f),
+                        selectedLabelColor = GoldAccent
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = isStarred,
+                        borderColor = EmeraldOutline,
+                        selectedBorderColor = GoldAccent
+                    )
+                )
+
+                if (parsed.type == ItemType.LINK) {
+                    FilterChip(
+                        selected = saveOfflineCopy,
+                        onClick = { saveOfflineCopy = !saveOfflineCopy },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudDownload,
+                                contentDescription = null,
+                                tint = if (saveOfflineCopy) Color.White else EmeraldSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = { Text(stringResource(R.string.save_offline_copy)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = EmeraldSurfaceElevated,
+                            labelColor = TextSecondary,
+                            selectedContainerColor = EmeraldSecondary,
+                            selectedLabelColor = Color.White
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = saveOfflineCopy,
+                            borderColor = EmeraldOutline,
+                            selectedBorderColor = EmeraldSecondary
+                        )
+                    )
+                }
+            }
+
             Button(
                 onClick = {
                     if (!isSaving) {
                         isSaving = true
-                        onSave(parsed, title.trim(), note.trim(), selectedTags.toList(), userEditedTitle)
+                        onSave(
+                            parsed,
+                            title.trim(),
+                            note.trim(),
+                            selectedTags.toList(),
+                            userEditedTitle,
+                            isStarred,
+                            fetchedDescription,
+                            fetchedAuthor,
+                            saveOfflineCopy
+                        )
                     }
                 },
                 enabled = !isSaving,

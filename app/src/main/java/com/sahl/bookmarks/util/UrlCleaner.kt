@@ -21,7 +21,27 @@ object UrlCleaner {
         "igshid",
         "ref",
         "feature",
-        "pp"
+        "pp",
+        "gclid",
+        "dclid",
+        "yclid",
+        "msclkid",
+        "mc_cid",
+        "mc_eid",
+        "ref_src",
+        "ref_url",
+        "spm",
+        "ved",
+        "usg",
+        "mkt_tok",
+        "_hsenc",
+        "_hsmi",
+        "guccounter",
+        "guce_referrer",
+        "guce_referrer_sig",
+        "ab_channel",
+        "share_id",
+        "scid"
     )
 
     private val URL_REGEX = Regex(
@@ -178,6 +198,67 @@ object UrlCleaner {
 
     fun isTrackingParam(paramNameLower: String): Boolean {
         return paramNameLower.startsWith("utm_") || paramNameLower in TRACKING_EXACT_KEYS
+    }
+
+    /** Extracts all distinct URLs from a multi-line or pasted text block. */
+    fun extractMultipleUrls(rawText: String): List<String> {
+        val seenClean = LinkedHashSet<String>()
+        val results = mutableListOf<String>()
+        for (match in URL_REGEX.findAll(rawText)) {
+            val candidate = trimTrailingPunctuation(match.value)
+            val normalized = if (candidate.startsWith("www.", ignoreCase = true)) {
+                "https://$candidate"
+            } else {
+                candidate
+            }
+            val cleaned = cleanUrl(normalized)
+            if (seenClean.add(cleaned.lowercase(Locale.ROOT))) {
+                results.add(normalized)
+            }
+        }
+        return results
+    }
+
+    /** Parses YouTube timestamp query params (?t=125, ?t=2m5s, ?start=90) into a display badge like "2:05". */
+    fun extractYouTubeTimestamp(url: String?): String? {
+        if (url.isNullOrBlank() || classifyUrl(url) != ItemType.YOUTUBE) return null
+        val query = try {
+            URI(url).rawQuery
+        } catch (_: Exception) {
+            null
+        } ?: return null
+
+        val rawValue = query.split('&')
+            .mapNotNull { pair ->
+                val idx = pair.indexOf('=')
+                if (idx <= 0) null else pair.substring(0, idx).lowercase(Locale.ROOT) to pair.substring(idx + 1)
+            }
+            .firstOrNull { (k, _) -> k == "t" || k == "start" }
+            ?.second
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+
+        val totalSeconds = parseDurationSeconds(rawValue) ?: return null
+        if (totalSeconds <= 0) return null
+        val hours = totalSeconds / 3600
+        val minutes = (totalSeconds % 3600) / 60
+        val seconds = totalSeconds % 60
+        return if (hours > 0) {
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
+    private fun parseDurationSeconds(raw: String): Int? {
+        val lower = raw.lowercase(Locale.ROOT)
+        lower.removeSuffix("s").toIntOrNull()?.let { return it }
+        val h = Regex("""(\d+)h""").find(lower)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val m = Regex("""(\d+)m""").find(lower)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val s = Regex("""(\d+)s""").find(lower)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val total = h * 3600 + m * 60 + s
+        return total.takeIf { it > 0 }
     }
 
     private fun trimTrailingPunctuation(candidate: String): String {

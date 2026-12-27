@@ -23,7 +23,14 @@ data class SavedItem(
     val isArchived: Boolean = false,
     val isTitleUserEdited: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val description: String = "",
+    val authorName: String = "",
+    val isRead: Boolean = false,
+    val openCount: Int = 0,
+    val lastOpenedAt: Long = 0L,
+    val offlineContent: String? = null,
+    val readingTimeMinutes: Int = 0
 )
 
 @Entity(
@@ -76,5 +83,10 @@ data class SavedItemWithTags(
 
 data class TagWithCount(
     @Embedded val tag: Tag,
+    val itemCount: Int
+)
+
+data class DomainWithCount(
+    val domain: String,
     val itemCount: Int
 )

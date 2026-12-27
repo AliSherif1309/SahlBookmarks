@@ -15,7 +15,12 @@ data class BookmarkCounts(
     val starredCount: Int = 0,
     val youtubeCount: Int = 0,
     val linksCount: Int = 0,
-    val snippetsCount: Int = 0
+    val snippetsCount: Int = 0,
+    val unreadCount: Int = 0,
+    val offlineCount: Int = 0,
+    val withNotesCount: Int = 0,
+    val untaggedCount: Int = 0,
+    val missingMetadataCount: Int = 0
 )
 
 @Dao
@@ -29,11 +34,34 @@ interface BookmarkDao {
             COALESCE(SUM(CASE WHEN isStarred = 1 THEN 1 ELSE 0 END), 0) AS starredCount,
             COALESCE(SUM(CASE WHEN type = 'YOUTUBE' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS youtubeCount,
             COALESCE(SUM(CASE WHEN type = 'LINK' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS linksCount,
-            COALESCE(SUM(CASE WHEN type = 'SNIPPET' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS snippetsCount
+            COALESCE(SUM(CASE WHEN type = 'SNIPPET' AND isArchived = 0 THEN 1 ELSE 0 END), 0) AS snippetsCount,
+            COALESCE(SUM(CASE WHEN isArchived = 0 AND isRead = 0 THEN 1 ELSE 0 END), 0) AS unreadCount,
+            COALESCE(SUM(CASE WHEN offlineContent IS NOT NULL AND TRIM(offlineContent) != '' THEN 1 ELSE 0 END), 0) AS offlineCount,
+            COALESCE(SUM(CASE WHEN TRIM(note) != '' THEN 1 ELSE 0 END), 0) AS withNotesCount,
+            COALESCE(SUM(CASE WHEN isArchived = 0 AND NOT EXISTS (
+                SELECT 1 FROM item_tag_cross_ref ref WHERE ref.itemId = saved_items.id
+            ) THEN 1 ELSE 0 END), 0) AS untaggedCount,
+            COALESCE(SUM(CASE WHEN type != 'SNIPPET'
+                AND COALESCE(cleanUrl, url, '') != ''
+                AND description = ''
+                AND authorName = ''
+                AND (isTitleUserEdited = 0 OR LOWER(title) = LOWER(COALESCE(domain, '')))
+                THEN 1 ELSE 0 END), 0) AS missingMetadataCount
         FROM saved_items
         """
     )
     fun observeCounts(): Flow<BookmarkCounts>
+
+    @Query(
+        """
+        SELECT domain, COUNT(*) AS itemCount
+        FROM saved_items
+        WHERE domain IS NOT NULL AND TRIM(domain) != ''
+        GROUP BY LOWER(domain)
+        ORDER BY itemCount DESC, LOWER(domain) ASC
+        """
+    )
+    fun observeDomainsWithCount(): Flow<List<DomainWithCount>>
 
     @Transaction
     @Query(
@@ -42,6 +70,7 @@ interface BookmarkDao {
         WHERE isArchived = :isArchived
           AND (:starredOnly = 0 OR isStarred = 1)
           AND (:type IS NULL OR type = :type)
+          AND (:domainFilter IS NULL OR LOWER(COALESCE(domain, '')) = LOWER(:domainFilter))
           AND (
             :tagId IS NULL OR EXISTS (
               SELECT 1 FROM item_tag_cross_ref ref
@@ -56,6 +85,9 @@ interface BookmarkDao {
             COALESCE(cleanUrl, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             COALESCE(snippetText, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             note LIKE '%' || :query || '%' COLLATE NOCASE OR
+            description LIKE '%' || :query || '%' COLLATE NOCASE OR
+            authorName LIKE '%' || :query || '%' COLLATE NOCASE OR
+            COALESCE(offlineContent, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             EXISTS (
               SELECT 1 FROM item_tag_cross_ref ref
               INNER JOIN tags t ON t.id = ref.tagId
@@ -71,7 +103,8 @@ interface BookmarkDao {
         type: ItemType?,
         tagId: Long?,
         query: String,
-        starredOnly: Boolean = false
+        starredOnly: Boolean = false,
+        domainFilter: String? = null
     ): Flow<List<SavedItemWithTags>>
 
     @Transaction
@@ -94,6 +127,9 @@ interface BookmarkDao {
             COALESCE(cleanUrl, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             COALESCE(snippetText, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             note LIKE '%' || :query || '%' COLLATE NOCASE OR
+            description LIKE '%' || :query || '%' COLLATE NOCASE OR
+            authorName LIKE '%' || :query || '%' COLLATE NOCASE OR
+            COALESCE(offlineContent, '') LIKE '%' || :query || '%' COLLATE NOCASE OR
             EXISTS (
               SELECT 1 FROM item_tag_cross_ref ref
               INNER JOIN tags t ON t.id = ref.tagId
@@ -142,6 +178,56 @@ interface BookmarkDao {
         force: Boolean,
         updatedAt: Long = System.currentTimeMillis()
     ): Int
+
+    @Query(
+        """
+        UPDATE saved_items
+        SET title = CASE WHEN (:title IS NOT NULL AND :title != '' AND (:force = 1 OR isTitleUserEdited = 0)) THEN :title ELSE title END,
+            description = CASE WHEN (:description != '' AND (:force = 1 OR description = '')) THEN :description ELSE description END,
+            authorName = CASE WHEN (:authorName != '' AND (:force = 1 OR authorName = '')) THEN :authorName ELSE authorName END,
+            updatedAt = :updatedAt
+        WHERE id = :id
+        """
+    )
+    suspend fun updateRichMetadata(
+        id: Long,
+        title: String?,
+        description: String,
+        authorName: String,
+        force: Boolean,
+        updatedAt: Long = System.currentTimeMillis()
+    ): Int
+
+    @Query(
+        """
+        SELECT * FROM saved_items
+        WHERE type != 'SNIPPET'
+          AND COALESCE(cleanUrl, url, '') != ''
+          AND description = ''
+          AND authorName = ''
+          AND (isTitleUserEdited = 0 OR LOWER(title) = LOWER(COALESCE(domain, '')))
+        ORDER BY createdAt DESC
+        LIMIT :limit
+        """
+    )
+    suspend fun getItemsNeedingMetadata(limit: Int = 50): List<SavedItem>
+
+    @Query("UPDATE saved_items SET isRead = :isRead, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setRead(id: Long, isRead: Boolean, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE saved_items SET isRead = :isRead, updatedAt = :updatedAt WHERE id IN (:ids)")
+    suspend fun setReadBulk(ids: List<Long>, isRead: Boolean, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE saved_items SET openCount = openCount + 1, lastOpenedAt = :openedAt, isRead = 1 WHERE id = :id")
+    suspend fun recordOpen(id: Long, openedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE saved_items SET offlineContent = :content, readingTimeMinutes = :readingTimeMinutes, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun saveOfflineContent(
+        id: Long,
+        content: String?,
+        readingTimeMinutes: Int,
+        updatedAt: Long = System.currentTimeMillis()
+    )
 
     @Query("DELETE FROM saved_items WHERE id = :id")
     suspend fun deleteItemById(id: Long)

@@ -48,7 +48,8 @@ fun BackupSheet(
     onExportJson: () -> Unit,
     onImportJson: () -> Unit,
     onExportHtml: () -> Unit,
-    onImportHtml: () -> Unit
+    onImportHtml: () -> Unit,
+    onExportMarkdown: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -211,6 +212,43 @@ fun BackupSheet(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.import_html), color = TextPrimary)
                         }
+                    }
+                }
+            }
+
+            // Markdown export section
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = EmeraldSurfaceElevated,
+                border = BorderStroke(1.dp, EmeraldOutline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.backup_markdown_section),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            onExportMarkdown()
+                        },
+                        border = BorderStroke(1.dp, EmeraldSecondary),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.FileUpload,
+                            contentDescription = null,
+                            tint = EmeraldSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.export_markdown), color = EmeraldSecondary)
                     }
                 }
             }

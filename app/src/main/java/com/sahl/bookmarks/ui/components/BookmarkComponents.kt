@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -32,15 +34,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Unarchive
@@ -64,7 +70,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,12 +88,55 @@ import com.sahl.bookmarks.ui.theme.EmeraldOutline
 import com.sahl.bookmarks.ui.theme.EmeraldSecondary
 import com.sahl.bookmarks.ui.theme.EmeraldSurfaceElevated
 import com.sahl.bookmarks.ui.theme.GoldAccent
+import com.sahl.bookmarks.ui.theme.GoldAccentDim
 import com.sahl.bookmarks.ui.theme.LinkAccent
 import com.sahl.bookmarks.ui.theme.OffSwitchTrack
 import com.sahl.bookmarks.ui.theme.TextMuted
 import com.sahl.bookmarks.ui.theme.TextPrimary
 import com.sahl.bookmarks.ui.theme.TextSecondary
 import com.sahl.bookmarks.ui.theme.YouTubeAccent
+import com.sahl.bookmarks.util.TimeFormatter
+import com.sahl.bookmarks.util.UrlCleaner
+import kotlin.math.abs
+
+private val DOMAIN_PALETTE = listOf(
+    LinkAccent,
+    GoldAccent,
+    Color(0xFF56B4D3),
+    Color(0xFF7FD1AE),
+    Color(0xFFE59F6B),
+    Color(0xFFA799E8),
+    Color(0xFF6BC5B8)
+)
+
+fun domainAccentColor(domain: String?): Color {
+    if (domain.isNullOrBlank()) return LinkAccent
+    val idx = abs(domain.lowercase().hashCode()) % DOMAIN_PALETTE.size
+    return DOMAIN_PALETTE[idx]
+}
+
+fun buildHighlightedText(text: String, query: String): AnnotatedString {
+    val q = query.trim()
+    if (q.isEmpty() || text.isEmpty()) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text)
+        var startIndex = 0
+        while (startIndex < text.length) {
+            val found = text.indexOf(q, startIndex = startIndex, ignoreCase = true)
+            if (found < 0) break
+            addStyle(
+                style = SpanStyle(
+                    color = GoldAccent,
+                    background = GoldAccentDim,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                start = found,
+                end = found + q.length
+            )
+            startIndex = found + q.length
+        }
+    }
+}
 
 fun itemTypeIcon(type: ItemType): ImageVector = when (type) {
     ItemType.YOUTUBE -> Icons.Rounded.PlayCircle
@@ -249,18 +302,35 @@ fun TagPickerSection(
 @Composable
 fun BookmarkCard(
     entry: SavedItemWithTags,
+    compact: Boolean = false,
+    searchQuery: String = "",
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
     onToggleStar: () -> Unit,
+    onToggleRead: () -> Unit = {},
     onOpenUrl: ((String) -> Unit)?,
+    onOpenReader: (() -> Unit)? = null,
+    onTagClick: ((Long) -> Unit)? = null,
+    onShare: (() -> Unit)? = null,
     onCopy: () -> Unit,
     onToggleArchive: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val item = entry.item
-    val accent = itemTypeColor(item.type)
+    val accent = when (item.type) {
+        ItemType.LINK -> domainAccentColor(item.domain)
+        else -> itemTypeColor(item.type)
+    }
+    val hasOfflineCopy = !item.offlineContent.isNullOrBlank()
+    val ytTimestamp = remember(item.cleanUrl, item.url) {
+        if (item.type == ItemType.YOUTUBE) UrlCleaner.extractYouTubeTimestamp(item.cleanUrl ?: item.url) else null
+    }
+    val relativeTime = remember(item.createdAt) {
+        TimeFormatter.formatRelative(item.createdAt)
+    }
+
     val borderColor = when {
         isSelected -> EmeraldSecondary
         item.isStarred -> GoldAccent.copy(alpha = 0.55f)
@@ -268,6 +338,7 @@ fun BookmarkCard(
     }
     val borderWidth = if (isSelected) 2.dp else 1.dp
     val cardColor = if (isSelected) EmeraldSurfaceElevated else CardEmerald
+    val pad = if (compact) 11.dp else 14.dp
 
     Surface(
         modifier = modifier
@@ -281,77 +352,149 @@ fun BookmarkCard(
         color = cardColor,
         border = BorderStroke(borderWidth, borderColor)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(pad)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                if (isSelectionMode) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isSelected) EmeraldSecondary.copy(alpha = 0.2f) else EmeraldChip
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = null,
-                            tint = if (isSelected) EmeraldSecondary else TextMuted,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = itemTypeIcon(item.type),
-                            contentDescription = itemTypeLabel(item.type),
-                            tint = accent,
-                            modifier = Modifier.size(22.dp)
-                        )
+                // Avatar with Unread dot
+                Box(modifier = Modifier.size(if (compact) 34.dp else 38.dp)) {
+                    val boxSize = if (compact) 34.dp else 38.dp
+                    if (isSelectionMode) {
+                        Box(
+                            modifier = Modifier
+                                .size(boxSize)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSelected) EmeraldSecondary.copy(alpha = 0.2f) else EmeraldChip
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (isSelected) EmeraldSecondary else TextMuted,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(boxSize)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (item.type == ItemType.LINK && !item.domain.isNullOrBlank()) {
+                                Text(
+                                    text = item.domain.first().uppercaseChar().toString(),
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = accent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = itemTypeIcon(item.type),
+                                    contentDescription = itemTypeLabel(item.type),
+                                    tint = accent,
+                                    modifier = Modifier.size(if (compact) 19.dp else 22.dp)
+                                )
+                            }
+                        }
+                        if (!item.isRead && !item.isArchived) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 2.dp, y = (-2).dp)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(EmeraldSecondary)
+                                    .border(1.5.dp, cardColor, CircleShape)
+                            )
+                        }
                     }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
+                    val rawTitle = item.title.ifBlank {
+                        item.domain ?: item.cleanUrl ?: item.snippetText.orEmpty()
+                    }
                     Text(
-                        text = item.title.ifBlank {
-                            item.domain ?: item.cleanUrl ?: item.snippetText.orEmpty()
-                        },
+                        text = buildHighlightedText(rawTitle, searchQuery),
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
-                        maxLines = 2,
+                        color = if (item.isRead && !item.isArchived) TextPrimary.copy(alpha = 0.82f) else TextPrimary,
+                        maxLines = if (compact) 1 else 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    val subtitle = when (item.type) {
-                        ItemType.SNIPPET -> item.snippetText.orEmpty()
-                        ItemType.YOUTUBE, ItemType.LINK -> item.domain ?: item.cleanUrl.orEmpty()
+                    Spacer(modifier = Modifier.height(2.dp))
+
+                    // Rich metadata subtitle row
+                    val metaParts = buildList {
+                        if (item.authorName.isNotBlank()) add(item.authorName)
+                        when (item.type) {
+                            ItemType.SNIPPET -> {
+                                if (item.readingTimeMinutes > 0) {
+                                    add(stringResource(R.string.reading_time_min, item.readingTimeMinutes))
+                                }
+                            }
+                            ItemType.YOUTUBE, ItemType.LINK -> {
+                                val dom = item.domain ?: item.cleanUrl.orEmpty()
+                                if (dom.isNotBlank()) add(dom)
+                                if (ytTimestamp != null) add("▶ $ytTimestamp")
+                                if (item.readingTimeMinutes > 0) {
+                                    add(stringResource(R.string.reading_time_min, item.readingTimeMinutes))
+                                }
+                            }
+                        }
+                        if (relativeTime.isNotEmpty()) add(relativeTime)
                     }
-                    if (subtitle.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
-                            maxLines = if (item.type == ItemType.SNIPPET) 2 else 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (metaParts.isNotEmpty()) {
+                            Text(
+                                text = buildHighlightedText(metaParts.joinToString(" · "), searchQuery),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                        }
+                        if (hasOfflineCopy) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = EmeraldSecondary.copy(alpha = 0.16f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.BookmarkAdded,
+                                        contentDescription = null,
+                                        tint = EmeraldSecondary,
+                                        modifier = Modifier.size(11.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.offline_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = EmeraldSecondary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
                 if (!isSelectionMode) {
                     IconButton(
                         onClick = onToggleStar,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     ) {
                         Icon(
                             imageVector = if (item.isStarred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -364,28 +507,73 @@ fun BookmarkCard(
                 }
             }
 
-            if (item.note.isNotBlank()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = item.note,
-                    style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                    color = TextSecondary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // Snippet preview, Personal Note, or Fetched Description (hidden in compact mode unless search active)
+            val showBodyPreview = !compact || searchQuery.isNotBlank()
+            if (showBodyPreview) {
+                if (item.type == ItemType.SNIPPET && !item.snippetText.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Text(
+                        text = buildHighlightedText(item.snippetText, searchQuery),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (item.note.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(7.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(2.5.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(GoldAccent.copy(alpha = 0.65f))
+                        )
+                        Text(
+                            text = buildHighlightedText(item.note, searchQuery),
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = TextSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                } else if (item.description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = buildHighlightedText(item.description, searchQuery),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             if (entry.tags.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(if (compact) 7.dp else 9.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     entry.tags.forEach { tag ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = EmeraldChip,
-                            border = BorderStroke(1.dp, EmeraldOutline)
+                            border = BorderStroke(1.dp, EmeraldOutline),
+                            modifier = if (!isSelectionMode && onTagClick != null) {
+                                Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onTagClick(tag.id) }
+                            } else {
+                                Modifier
+                            }
                         ) {
                             Text(
                                 text = "#${tag.name}",
@@ -398,40 +586,88 @@ fun BookmarkCard(
                 }
             }
 
-            if (!isSelectionMode) {
+            if (!isSelectionMode && !compact) {
                 Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val targetUrl = item.cleanUrl ?: item.url
-                    if (!targetUrl.isNullOrBlank() && onOpenUrl != null) {
-                        PrimaryActionPill(
-                            icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                            label = stringResource(R.string.open_link),
-                            onClick = { onOpenUrl(targetUrl) }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    // Subtle icon controls on start: Read toggle, Share, Archive
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        IconButton(
+                            onClick = onToggleRead,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (item.isRead) Icons.Rounded.CheckCircle else Icons.Rounded.MarkEmailUnread,
+                                contentDescription = stringResource(if (item.isRead) R.string.mark_unread else R.string.mark_read),
+                                tint = if (item.isRead) EmeraldSecondary else TextMuted,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+                        if (onShare != null) {
+                            IconButton(
+                                onClick = onShare,
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = stringResource(R.string.share_item),
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
+                        IconButton(
+                            onClick = onToggleArchive,
+                            modifier = Modifier.size(32.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (item.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                                contentDescription = stringResource(
+                                    if (item.isArchived) R.string.unarchive_action else R.string.archive_action
+                                ),
+                                tint = TextMuted,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
                     }
 
-                    CompactActionPill(
-                        icon = Icons.Rounded.ContentCopy,
-                        label = stringResource(R.string.copy),
-                        tint = TextSecondary,
-                        onClick = onCopy
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    // Primary actions on end: Read / Open + Copy
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (onOpenReader != null && (item.type == ItemType.SNIPPET || hasOfflineCopy)) {
+                            CompactActionPill(
+                                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                label = stringResource(R.string.read_action),
+                                tint = EmeraldSecondary,
+                                onClick = onOpenReader
+                            )
+                        }
 
-                    CompactActionPill(
-                        icon = if (item.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-                        label = stringResource(
-                            if (item.isArchived) R.string.unarchive_action else R.string.archive_action
-                        ),
-                        tint = TextSecondary,
-                        onClick = onToggleArchive
-                    )
+                        CompactActionPill(
+                            icon = Icons.Rounded.ContentCopy,
+                            label = stringResource(R.string.copy),
+                            tint = TextSecondary,
+                            onClick = onCopy
+                        )
+
+                        val targetUrl = item.cleanUrl ?: item.url
+                        if (!targetUrl.isNullOrBlank() && onOpenUrl != null) {
+                            PrimaryActionPill(
+                                icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                                label = stringResource(R.string.open_link),
+                                onClick = { onOpenUrl(targetUrl) }
+                            )
+                        }
+                    }
                 }
             }
         }

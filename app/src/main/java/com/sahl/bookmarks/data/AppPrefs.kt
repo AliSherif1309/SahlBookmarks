@@ -31,6 +31,8 @@ object AppPrefs {
     private const val KEY_APPEARANCE = "appearance"
     private const val KEY_GENTLE_REMEMBRANCE = "gentle_remembrance_enabled"
     private const val KEY_STARTER_TAG_SEEDED = "starter_benefits_tag_seeded"
+    private const val KEY_COMPACT_CARDS = "compact_cards"
+    private const val KEY_READER_FONT_SIZE = "reader_font_size_sp"
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -61,6 +63,20 @@ object AppPrefs {
 
     fun setStarterTagSeeded(context: Context, seeded: Boolean) {
         prefs(context).edit().putBoolean(KEY_STARTER_TAG_SEEDED, seeded).apply()
+    }
+
+    fun isCompactCards(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_COMPACT_CARDS, false)
+
+    fun setCompactCards(context: Context, compact: Boolean) {
+        prefs(context).edit().putBoolean(KEY_COMPACT_CARDS, compact).apply()
+    }
+
+    fun getReaderFontSizeSp(context: Context): Int =
+        prefs(context).getInt(KEY_READER_FONT_SIZE, 16).coerceIn(13, 26)
+
+    fun setReaderFontSizeSp(context: Context, sizeSp: Int) {
+        prefs(context).edit().putInt(KEY_READER_FONT_SIZE, sizeSp.coerceIn(13, 26)).apply()
     }
 
     fun wrapContext(base: Context): Context {

@@ -19,7 +19,7 @@ data class ImportResult(
 
 object BackupManager {
 
-    private const val SCHEMA_VERSION = 1
+    private const val SCHEMA_VERSION = 2
 
     private val IGNORED_HTML_FOLDERS = setOf(
         "bookmarks",
@@ -76,6 +76,13 @@ object BackupManager {
             obj.put("isTitleUserEdited", item.isTitleUserEdited)
             obj.put("createdAt", item.createdAt)
             obj.put("updatedAt", item.updatedAt)
+            obj.put("description", item.description)
+            obj.put("authorName", item.authorName)
+            obj.put("isRead", item.isRead)
+            obj.put("openCount", item.openCount)
+            obj.put("lastOpenedAt", item.lastOpenedAt)
+            obj.put("offlineContent", item.offlineContent ?: JSONObject.NULL)
+            obj.put("readingTimeMinutes", item.readingTimeMinutes)
 
             val tagsArr = JSONArray()
             entry.tags.forEach { tagsArr.put(it.name) }
@@ -116,6 +123,16 @@ object BackupManager {
             val isTitleUserEdited = obj.optBoolean("isTitleUserEdited", true)
             val createdAt = obj.optLong("createdAt", now)
             val updatedAt = obj.optLong("updatedAt", createdAt)
+            val description = obj.optString("description", "")
+            val authorName = obj.optString("authorName", "")
+            val isRead = obj.optBoolean("isRead", false)
+            val openCount = obj.optInt("openCount", 0).coerceAtLeast(0)
+            val lastOpenedAt = obj.optLong("lastOpenedAt", 0L).coerceAtLeast(0L)
+            val offlineContent = obj.optNullableString("offlineContent")
+            val readingTimeMinutes = obj.optInt(
+                "readingTimeMinutes",
+                MetadataFetcher.estimateReadingTimeMinutes(offlineContent ?: snippetText)
+            ).coerceAtLeast(0)
 
             val tagsArr = obj.optJSONArray("tags")
             val tagNames = buildList {
@@ -145,13 +162,74 @@ object BackupManager {
                         isArchived = isArchived,
                         isTitleUserEdited = isTitleUserEdited,
                         createdAt = createdAt,
-                        updatedAt = updatedAt
+                        updatedAt = updatedAt,
+                        description = description,
+                        authorName = authorName,
+                        isRead = isRead,
+                        openCount = openCount,
+                        lastOpenedAt = lastOpenedAt,
+                        offlineContent = offlineContent,
+                        readingTimeMinutes = readingTimeMinutes
                     ),
                     tagNames = tagNames
                 )
             )
         }
         return records
+    }
+
+    fun exportMarkdown(items: List<SavedItemWithTags>): String {
+        val inbox = items.filter { !it.item.isArchived }
+        val archived = items.filter { it.item.isArchived }
+
+        fun StringBuilder.appendEntry(entry: SavedItemWithTags) {
+            val item = entry.item
+            val starPrefix = if (item.isStarred) "★ " else ""
+            val title = item.title.ifBlank { item.domain ?: item.cleanUrl ?: "Untitled" }
+            val url = item.cleanUrl ?: item.url
+
+            if (!url.isNullOrBlank()) {
+                appendLine("- $starPrefix[$title]($url)")
+            } else {
+                appendLine("- $starPrefix**$title**")
+            }
+
+            if (item.authorName.isNotBlank()) {
+                appendLine("  - _${item.authorName}_")
+            }
+            if (item.type == ItemType.SNIPPET && !item.snippetText.isNullOrBlank()) {
+                item.snippetText.lines().forEach { line ->
+                    appendLine("  > $line")
+                }
+            }
+            if (item.description.isNotBlank()) {
+                appendLine("  - ${item.description}")
+            }
+            if (item.note.isNotBlank()) {
+                appendLine("  - **Note:** ${item.note}")
+            }
+            if (entry.tags.isNotEmpty()) {
+                val tagStr = entry.tags.joinToString(" ") { "#${it.name}" }
+                appendLine("  - $tagStr")
+            }
+        }
+
+        return buildString {
+            appendLine("# Sahl Bookmarks")
+            appendLine()
+            if (inbox.isNotEmpty()) {
+                appendLine("## Inbox")
+                appendLine()
+                inbox.forEach { appendEntry(it) }
+                appendLine()
+            }
+            if (archived.isNotEmpty()) {
+                appendLine("## Archive")
+                appendLine()
+                archived.forEach { appendEntry(it) }
+                appendLine()
+            }
+        }.trimEnd() + "\n"
     }
 
     fun exportNetscapeHtml(items: List<SavedItemWithTags>): String {

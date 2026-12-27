@@ -11,11 +11,18 @@ import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.Charset
 
+data class FetchedMetadata(
+    val title: String? = null,
+    val description: String? = null,
+    val authorName: String? = null
+)
+
 object MetadataFetcher {
 
     private const val CONNECT_TIMEOUT_MS = 3_500
     private const val READ_TIMEOUT_MS = 4_000
-    private const val MAX_BYTES = 65_536
+    private const val MAX_HEAD_BYTES = 65_536
+    private const val MAX_ARTICLE_BYTES = 262_144
     private const val MAX_REDIRECTS = 3
     private const val USER_AGENT = "Mozilla/5.0 (Linux; Android 14) SahlBookmarks/1.0"
 
@@ -34,58 +41,168 @@ object MetadataFetcher {
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
     )
 
+    private val DESC_REGEX_1 = Regex(
+        """<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:og:description|twitter:description|description)["'][^>]*\bcontent\s*=\s*["']([^"']+)["']""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
+    private val DESC_REGEX_2 = Regex(
+        """<meta\b[^>]*\bcontent\s*=\s*["']([^"']+)["'][^>]*\b(?:property|name)\s*=\s*["'](?:og:description|twitter:description|description)["']""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
+    private val AUTHOR_REGEX_1 = Regex(
+        """<meta\b[^>]*\b(?:property|name)\s*=\s*["'](?:author|article:author|og:site_name)["'][^>]*\bcontent\s*=\s*["']([^"']+)["']""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
+    private val AUTHOR_REGEX_2 = Regex(
+        """<meta\b[^>]*\bcontent\s*=\s*["']([^"']+)["'][^>]*\b(?:property|name)\s*=\s*["'](?:author|article:author|og:site_name)["']""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+
     private val NUMERIC_ENTITY_REGEX = Regex("""&#(\d+);""")
     private val HEX_ENTITY_REGEX = Regex("""&#x([0-9a-fA-F]+);""")
     private val WHITESPACE_REGEX = Regex("""\s+""")
 
-    suspend fun fetchTitle(type: ItemType, url: String): String? = withContext(Dispatchers.IO) {
+    // Offline readable article extraction regexes
+    private val STRIP_BLOCK_ELEMENTS = Regex(
+        """<(script|style|noscript|svg|nav|footer|header|aside|form|iframe|template)\b[^>]*>.*?</\1>""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+    private val HTML_COMMENT_REGEX = Regex("""<!--.*?-->""", setOf(RegexOption.DOT_MATCHES_ALL))
+    private val ARTICLE_TAG_REGEX = Regex("""<article\b[^>]*>(.*?)</article>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val MAIN_TAG_REGEX = Regex("""<main\b[^>]*>(.*?)</main>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val BODY_TAG_REGEX = Regex("""<body\b[^>]*>(.*?)</body>""", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+    private val BLOCK_BREAK_REGEX = Regex("""</?(?:p|div|h[1-6]|li|blockquote|tr|section|hr|br)\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val ANY_TAG_REGEX = Regex("""<[^>]+>""")
+    private val MULTI_NEWLINE_REGEX = Regex("""\n{3,}""")
+    private val INLINE_SPACE_REGEX = Regex("""[ \t\r]+""")
+
+    suspend fun fetchTitle(type: ItemType, url: String): String? =
+        fetchMetadata(type, url)?.title
+
+    suspend fun fetchMetadata(type: ItemType, url: String): FetchedMetadata? = withContext(Dispatchers.IO) {
         if (type == ItemType.SNIPPET) return@withContext null
         val trimmed = url.trim()
         if (!isAllowedHttpUrl(trimmed)) return@withContext null
 
         if (type == ItemType.YOUTUBE) {
-            val oEmbedTitle = fetchYouTubeOEmbedTitle(trimmed)
-            if (!oEmbedTitle.isNullOrBlank()) return@withContext oEmbedTitle
+            val oEmbed = fetchYouTubeOEmbed(trimmed)
+            if (oEmbed != null && !oEmbed.title.isNullOrBlank()) {
+                return@withContext oEmbed
+            }
         }
 
-        val html = fetchLimitedText(trimmed, stopAtClosingTitle = true) ?: return@withContext null
-        val extracted = extractTitleFromHtml(html) ?: return@withContext null
-        if (type == ItemType.YOUTUBE) {
-            stripYouTubeSuffix(extracted)
-        } else {
-            extracted
+        val html = fetchLimitedText(trimmed, maxBytes = MAX_HEAD_BYTES, stopAtClosingHead = true)
+            ?: return@withContext null
+        val meta = extractMetadataFromHtml(html)
+        if (meta.title == null && meta.description == null && meta.authorName == null) {
+            return@withContext null
         }
+        val cleanedTitle = meta.title?.let { if (type == ItemType.YOUTUBE) stripYouTubeSuffix(it) else it }
+        meta.copy(title = cleanedTitle)
     }
 
-    private fun fetchYouTubeOEmbedTitle(videoUrl: String): String? {
+    suspend fun fetchOfflineArticle(url: String): String? = withContext(Dispatchers.IO) {
+        val trimmed = url.trim()
+        if (!isAllowedHttpUrl(trimmed)) return@withContext null
+        val html = fetchLimitedText(trimmed, maxBytes = MAX_ARTICLE_BYTES, stopAtClosingHead = false)
+            ?: return@withContext null
+        extractReadableTextFromHtml(html)
+    }
+
+    fun estimateReadingTimeMinutes(text: String?): Int {
+        if (text.isNullOrBlank()) return 0
+        val words = text.trim().split(WHITESPACE_REGEX).count { it.isNotEmpty() }
+        if (words < 20) return 0
+        return ((words + 199) / 200).coerceAtLeast(1)
+    }
+
+    private fun fetchYouTubeOEmbed(videoUrl: String): FetchedMetadata? {
         return try {
             val encoded = URLEncoder.encode(videoUrl, "UTF-8")
             val host = listOf("www", "youtube", "com").joinToString(".")
             val endpoint = "https" + "://" + host + "/oembed?url=$encoded&format=json"
-            val body = fetchLimitedText(endpoint, stopAtClosingTitle = false) ?: return null
-            parseYouTubeOEmbedTitle(body)
+            val body = fetchLimitedText(endpoint, maxBytes = MAX_HEAD_BYTES, stopAtClosingHead = false)
+                ?: return null
+            parseYouTubeOEmbed(body)
         } catch (_: Exception) {
             null
         }
     }
 
-    internal fun parseYouTubeOEmbedTitle(jsonText: String): String? {
+    internal fun parseYouTubeOEmbed(jsonText: String): FetchedMetadata? {
         return try {
-            val title = JSONObject(jsonText).optString("title", "").trim()
-            normalizeTitle(title)
+            val obj = JSONObject(jsonText)
+            val title = normalizeText(obj.optString("title", ""), maxLen = 160)
+            val author = normalizeText(obj.optString("author_name", ""), maxLen = 80)
+            if (title == null && author == null) null else FetchedMetadata(
+                title = title,
+                description = null,
+                authorName = author
+            )
         } catch (_: Exception) {
             null
         }
     }
+
+    internal fun parseYouTubeOEmbedTitle(jsonText: String): String? =
+        parseYouTubeOEmbed(jsonText)?.title
 
     internal fun extractTitleFromHtml(html: String): String? {
         val titleMatch = TITLE_TAG_REGEX.find(html)?.groupValues?.getOrNull(1)
-        val decodedTitle = titleMatch?.let { normalizeTitle(decodeHtmlEntities(it)) }
+        val decodedTitle = titleMatch?.let { normalizeText(decodeHtmlEntities(it), maxLen = 160) }
         if (!decodedTitle.isNullOrBlank()) return decodedTitle
 
         val ogMatch = OG_TITLE_REGEX_1.find(html)?.groupValues?.getOrNull(1)
             ?: OG_TITLE_REGEX_2.find(html)?.groupValues?.getOrNull(1)
-        return ogMatch?.let { normalizeTitle(decodeHtmlEntities(it)) }
+        return ogMatch?.let { normalizeText(decodeHtmlEntities(it), maxLen = 160) }
+    }
+
+    internal fun extractMetadataFromHtml(html: String): FetchedMetadata {
+        val title = extractTitleFromHtml(html)
+        val rawDesc = DESC_REGEX_1.find(html)?.groupValues?.getOrNull(1)
+            ?: DESC_REGEX_2.find(html)?.groupValues?.getOrNull(1)
+        val description = rawDesc?.let { normalizeText(decodeHtmlEntities(it), maxLen = 280) }
+
+        val rawAuthor = AUTHOR_REGEX_1.find(html)?.groupValues?.getOrNull(1)
+            ?: AUTHOR_REGEX_2.find(html)?.groupValues?.getOrNull(1)
+        val authorName = rawAuthor?.let { normalizeText(decodeHtmlEntities(it), maxLen = 80) }
+
+        return FetchedMetadata(
+            title = title,
+            description = description,
+            authorName = authorName
+        )
+    }
+
+    internal fun extractReadableTextFromHtml(html: String): String? {
+        val noComments = HTML_COMMENT_REGEX.replace(html, " ")
+        val cleanedHtml = STRIP_BLOCK_ELEMENTS.replace(noComments, " ")
+
+        val articleCandidate = ARTICLE_TAG_REGEX.find(cleanedHtml)?.groupValues?.getOrNull(1)
+        val mainCandidate = MAIN_TAG_REGEX.find(cleanedHtml)?.groupValues?.getOrNull(1)
+        val bodyCandidate = BODY_TAG_REGEX.find(cleanedHtml)?.groupValues?.getOrNull(1)
+
+        val chosen = listOfNotNull(articleCandidate, mainCandidate, bodyCandidate, cleanedHtml)
+            .firstOrNull { candidate ->
+                ANY_TAG_REGEX.replace(candidate, " ").trim().length >= 160
+            } ?: bodyCandidate ?: cleanedHtml
+
+        val withBreaks = BLOCK_BREAK_REGEX.replace(chosen, "\n")
+        val stripped = ANY_TAG_REGEX.replace(withBreaks, " ")
+        val decoded = decodeHtmlEntities(stripped)
+
+        val lines = decoded.lineSequence()
+            .map { INLINE_SPACE_REGEX.replace(it, " ").trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+
+        if (lines.isEmpty()) return null
+        val joined = lines.joinToString("\n\n")
+        val compact = MULTI_NEWLINE_REGEX.replace(joined, "\n\n").trim()
+        return compact.takeIf { it.length >= 40 }?.take(60_000)
     }
 
     internal fun stripYouTubeSuffix(title: String): String {
@@ -106,6 +223,9 @@ object MetadataFetcher {
             .replace("&#39;", "'")
             .replace("&apos;", "'")
             .replace("&nbsp;", " ")
+            .replace("&mdash;", "—")
+            .replace("&ndash;", "–")
+            .replace("&hellip;", "…")
 
         result = NUMERIC_ENTITY_REGEX.replace(result) { match ->
             val code = match.groupValues[1].toIntOrNull()
@@ -127,9 +247,9 @@ object MetadataFetcher {
         return result
     }
 
-    private fun normalizeTitle(raw: String): String? {
+    private fun normalizeText(raw: String, maxLen: Int): String? {
         val collapsed = WHITESPACE_REGEX.replace(raw, " ").trim()
-        return collapsed.takeIf { it.isNotEmpty() }?.take(160)
+        return collapsed.takeIf { it.isNotEmpty() }?.take(maxLen)
     }
 
     private fun isAllowedHttpUrl(url: String): Boolean {
@@ -141,7 +261,11 @@ object MetadataFetcher {
         }
     }
 
-    private fun fetchLimitedText(startUrl: String, stopAtClosingTitle: Boolean): String? {
+    private fun fetchLimitedText(
+        startUrl: String,
+        maxBytes: Int,
+        stopAtClosingHead: Boolean
+    ): String? {
         var currentUrl = startUrl
         repeat(MAX_REDIRECTS + 1) {
             var connection: HttpURLConnection? = null
@@ -171,18 +295,16 @@ object MetadataFetcher {
                 var totalRead = 0
 
                 connection.inputStream.use { stream ->
-                    while (totalRead < MAX_BYTES) {
-                        val toRead = minOf(buffer.size, MAX_BYTES - totalRead)
+                    while (totalRead < maxBytes) {
+                        val toRead = minOf(buffer.size, maxBytes - totalRead)
                         val read = stream.read(buffer, 0, toRead)
                         if (read <= 0) break
                         out.write(buffer, 0, read)
                         totalRead += read
 
-                        if (stopAtClosingTitle && totalRead >= 256) {
+                        if (stopAtClosingHead && totalRead >= 512) {
                             val partial = out.toString(charset.name())
-                            if (partial.contains("</title>", ignoreCase = true) ||
-                                partial.contains("</head>", ignoreCase = true)
-                            ) {
+                            if (partial.contains("</head>", ignoreCase = true)) {
                                 return partial
                             }
                         }
